@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<!--
+Projet : Equation Guesser  ·  Version : 1.0.0  ·  Date : 21/12/2026
+Auteur : Tom Rougeaud  ·  Licence : CC BY-NC 4.0
+Réalisé avec l’aide de l’IA : Claude Haiku 5.5 (Anthropic)
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- CSP : aucune ressource distante ; scripts et styles intégrés au fichier uniquement -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self'; media-src 'self' blob:">
+<title>Equation Guesser</title>
+<meta name="description" content="Jeu à deux : pose une équation de 10 cases, devine celle de l’autre.">
+<meta name="theme-color" content="#2b3a55">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+/* ===== SECTION : Variables et base ===== */
+:root{--fond:#f5f2ea;--texte:#1f2a44;--ardoise:#4a5d7a;--marine:#2b3a55;--sauge:#3f7a73;--bord:#7d8aa0;--case:rgba(255,255,255,.6);--rayon:14px}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--fond);color:var(--texte);font-family:"Segoe UI",Arial,sans-serif;font-size:17px}
+body{padding-bottom:env(safe-area-inset-bottom)}
+/* Trame de points : motif léger, semi-transparent, sous le contenu */
+body::before{content:"";position:fixed;inset:0;background-image:radial-gradient(#9aa5b5 1px,transparent 1.3px);background-size:22px 22px;opacity:.35;pointer-events:none;z-index:0}
+header,main,footer{position:relative;z-index:1}
+main{max-width:680px;margin:0 auto;padding:16px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+h1{font-size:1.5rem;margin:0}
+h2{font-size:1.25rem;margin:.4rem 0}
+h3{font-size:1rem;margin:.8rem 0 .3rem}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 16px}
+section[hidden],[hidden]{display:none!important}
+
+/* ===== SECTION : Boutons et champs ===== */
+button,summary{font:inherit;min-height:44px;min-width:44px;padding:8px 14px;border-radius:var(--rayon);border:2px solid var(--marine);background:transparent;color:var(--marine);cursor:pointer;touch-action:manipulation}
+button.principal{background:var(--marine);color:#fff}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--sauge);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;min-height:44px;padding:8px 12px;border-radius:10px;border:2px solid var(--bord);background:#fff;color:var(--texte);width:100%}
+label{display:block;font-weight:600;margin:.6rem 0 .2rem}
+.rangee{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.aide-saisie{font-size:.9rem;color:var(--ardoise)}
+#annonce{min-height:1.4em;margin:10px 0;font-weight:600}
+
+/* ===== SECTION : Grille des cases ===== */
+.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(46px,1fr));gap:8px;margin:12px 0}
+.cellule{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.case{width:100%;aspect-ratio:1/1;min-height:46px;font-size:1.5rem;font-weight:700;padding:0;border-radius:12px;background:var(--case);border:2px solid var(--bord);color:var(--texte)}
+.case.actif{outline:3px solid var(--sauge);outline-offset:1px}
+.case:disabled{opacity:1}
+/* Indice écrit sous chaque case : il ne chevauche jamais la case ni un autre texte */
+.indice{font-size:.8rem;color:var(--ardoise);text-align:center;overflow-wrap:anywhere;max-width:100%}
+.legende{font-size:.9rem;color:var(--ardoise)}
+.symboles{margin:8px 0;border:2px dashed var(--bord);border-radius:var(--rayon);padding:6px}
+.symboles summary{list-style:none;display:inline-flex;align-items:center}
+.symboles[open] summary{margin-bottom:6px}
+
+/* ===== SECTION : Historique et notes ===== */
+ol.historique,ul.notes{padding-left:1.2rem;margin:.3rem 0}
+ol.historique li,ul.notes li{margin:.2rem 0;overflow-wrap:anywhere}
+.reponse-oui{font-weight:700;color:var(--sauge)}
+.reponse-non{font-weight:700;color:var(--marine)}
+
+/* ===== SECTION : Fenêtres (dialog) ===== */
+dialog{width:min(94vw,520px);border:2px solid var(--marine);border-radius:18px;background:var(--fond);color:var(--texte);padding:20px;max-height:90dvh;overflow:auto}
+dialog::backdrop{background:rgba(31,42,68,.45)}
+.fermer{position:sticky;top:0;float:right;font-size:1.4rem;line-height:1;margin:-6px -6px 4px 8px}
+.bloc-ios ol{padding-left:1.3rem}
+footer{padding:16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;font-size:.9rem;color:var(--ardoise)}
+footer button{font-size:.9rem;min-height:40px}
+
+/* ===== SECTION : Mouvement réduit ===== */
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ===== SECTION : Structure de l’écran ===== -->
+<header>
+  <h1>Equation Guesser</h1>
+  <div class="rangee">
+    <button type="button" id="btn-plein-ecran">Plein écran</button>
+    <button type="button" data-ouvre="dlg-aide">Règles</button>
+  </div>
+</header>
+
+<main>
+  <p id="annonce" role="status" aria-live="polite"></p>
+
+  <!-- Accueil -->
+  <section id="vue-accueil">
+    <p>Un joueur pose une équation de 10 cases. L’autre pose des questions à voix haute, puis tente de la deviner.</p>
+    <div class="rangee">
+      <button type="button" class="principal" id="btn-nouvelle">Nouvelle partie</button>
+      <button type="button" id="btn-installer-accueil">Installer l’appli</button>
+    </div>
+  </section>
+
+  <!-- Saisie de l’équation par la personne qui la pose -->
+  <section id="vue-saisie" hidden>
+    <h2>Pose l’équation</h2>
+    <p class="aide-saisie">Touche une case, puis un chiffre ou un symbole. Les nombres se forment avec plusieurs cases : 1 puis 2 donne 12.</p>
+    <div id="grille-saisie" class="grille"></div>
+    <div class="rangee" aria-label="Chiffres">
+      <button type="button" data-chiffre="0">0</button><button type="button" data-chiffre="1">1</button><button type="button" data-chiffre="2">2</button><button type="button" data-chiffre="3">3</button><button type="button" data-chiffre="4">4</button>
+      <button type="button" data-chiffre="5">5</button><button type="button" data-chiffre="6">6</button><button type="button" data-chiffre="7">7</button><button type="button" data-chiffre="8">8</button><button type="button" data-chiffre="9">9</button>
+      <button type="button" id="btn-effacer-case" aria-label="Effacer">⌫</button>
+    </div>
+    <details class="symboles">
+      <summary>＋ Symboles</summary>
+      <div class="rangee">
+        <button type="button" data-op="+" aria-label="plus">+</button>
+        <button type="button" data-op="−" aria-label="moins">−</button>
+        <button type="button" data-op="×" aria-label="fois">×</button>
+        <button type="button" data-op="÷" aria-label="divisé par">÷</button>
+        <button type="button" data-op="^" aria-label="puissance">^</button>
+      </div>
+    </details>
+    <div class="rangee">
+      <button type="button" class="principal" id="btn-valider-grille">Valider la grille</button>
+      <button type="button" id="btn-retour-accueil">Retour</button>
+    </div>
+  </section>
+
+  <!-- Passage de l’appareil -->
+  <section id="vue-passage" hidden>
+    <h2 id="titre-passage"></h2>
+    <p id="texte-passage"></p>
+    <button type="button" class="principal" id="btn-passage">Je suis prêt(e)</button>
+  </section>
+
+  <!-- Partie en cours -->
+  <section id="vue-jeu" hidden>
+    <div id="grille-jeu" class="grille"></div>
+    <div class="rangee">
+      <button type="button" id="btn-voir-notes" aria-pressed="true">👁 Voir les notes</button>
+      <button type="button" id="btn-ajouter-note">+ Ajouter une note</button>
+    </div>
+
+    <!-- Tour de la personne qui devine -->
+    <div id="zone-devine">
+      <form id="form-question" autocomplete="off">
+        <label for="champ-question">Ta question</label>
+        <input id="champ-question" type="text" maxlength="200" autocomplete="off">
+        <div class="rangee">
+          <button type="button" id="btn-dicter-question">🎤 Dicter</button>
+          <button type="submit" class="principal">Poser la question</button>
+        </div>
+      </form>
+      <div class="rangee">
+        <button type="button" id="btn-tenter">Tenter une réponse</button>
+      </div>
+      <div id="zone-tentative" hidden>
+        <label for="champ-tentative">Ta réponse (à voix haute ou par écrit)</label>
+        <input id="champ-tentative" type="text" maxlength="200" autocomplete="off">
+        <div class="rangee">
+          <button type="button" id="btn-dicter-tentative">🎤 Dicter</button>
+          <button type="button" class="principal" id="btn-envoyer-tentative">Envoyer ma réponse</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tour de la personne qui a l’équation -->
+    <div id="zone-repond" hidden>
+      <p id="texte-a-repondre" aria-live="polite"></p>
+      <div class="rangee">
+        <button type="button" class="principal" id="btn-valider">✓ Valider</button>
+        <button type="button" id="btn-refuser">✗ Refuser</button>
+      </div>
+      <p class="legende" id="legende-reponse"></p>
+    </div>
+
+    <h3>Historique</h3>
+    <ol class="historique" id="liste-historique"></ol>
+    <h3>Notes générales</h3>
+    <ul class="notes" id="liste-notes-globales"></ul>
+  </section>
+
+  <!-- Fin de partie -->
+  <section id="vue-fin" hidden>
+    <h2 id="titre-fin"></h2>
+    <p id="texte-fin"></p>
+    <div id="grille-fin" class="grille"></div>
+    <div class="rangee">
+      <button type="button" class="principal" id="btn-rejouer">Rejouer</button>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <button type="button" data-ouvre="dlg-apropos">À propos</button>
+  <button type="button" data-ouvre="dlg-confidentialite">Confidentialité</button>
+  <button type="button" id="btn-exporter">Exporter ma partie</button>
+  <button type="button" id="btn-importer">Importer une partie</button>
+  <input type="file" id="fichier-import" accept="application/json,.json" hidden>
+  <button type="button" id="btn-effacer">Effacer mes données</button>
+</footer>
+
+<!-- ===== Fenêtres ===== -->
+<dialog id="dlg-aide" aria-labelledby="titre-aide">
+  <button type="button" class="fermer" data-ferme aria-label="Fermer la fenêtre">×</button>
+  <h2 id="titre-aide">Règles du jeu</h2>
+  <ul>
+    <li>La personne qui pose l’équation remplit <strong>10 cases</strong>.</li>
+    <li>Une case contient <strong>un chiffre</strong> ou <strong>un symbole</strong> : + − × ÷ ^ (^ = puissance).</li>
+    <li>Chaque <strong>symbole ne sert qu’une fois</strong>.</li>
+    <li>Pas de virgule : pour 9, on écrit 9.</li>
+    <li>L’équation commence et finit par un chiffre. Les priorités de calcul sont celles des maths.</li>
+    <li>La personne qui devine pose une question. L’autre répond <strong>Valider</strong> ou <strong>Refuser</strong>.</li>
+    <li>Quand elle pense avoir trouvé, elle tente une réponse. Si c’est juste, la partie est gagnée.</li>
+    <li>Chacun joue à son tour : tant que la question ou la réponse n’est pas envoyée, l’autre attend.</li>
+  </ul>
+</dialog>
+
+<dialog id="dlg-note" aria-labelledby="titre-note">
+  <button type="button" class="fermer" data-ferme aria-label="Fermer la fenêtre">×</button>
+  <h2 id="titre-note">Ajouter une note</h2>
+  <label for="champ-note">Ta note</label>
+  <textarea id="champ-note" rows="3" maxlength="200" autocomplete="off"></textarea>
+  <label for="choix-portee">Où l’écrire ?</label>
+  <select id="choix-portee"></select>
+  <div class="rangee">
+    <button type="button" class="principal" id="btn-enregistrer-note">Enregistrer la note</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-installation" aria-labelledby="titre-install">
+  <button type="button" class="fermer" data-ferme aria-label="Fermer la fenêtre">×</button>
+  <h2 id="titre-install">Installer l’appli</h2>
+  <p>Installer l’appli la place sur ton écran d’accueil. Rien n’est envoyé à un tiers : tes parties restent sur cet appareil.</p>
+  <div id="install-android" hidden>
+    <button type="button" class="principal" id="btn-installer">Installer l’appli</button>
+  </div>
+  <div id="install-ios" class="bloc-ios" hidden>
+    <ol>
+      <li>Touche le bouton <strong>Partager</strong> (le carré avec une flèche vers le haut) dans Safari.</li>
+      <li>Fais défiler, puis touche <strong>Sur l’écran d’accueil</strong>.</li>
+      <li>Touche <strong>Ajouter</strong>.</li>
+    </ol>
+  </div>
+  <div id="install-autre" hidden>
+    <p>Ton navigateur n’affiche pas l’installation directe. Utilise le menu du navigateur, puis « Installer » ou « Ajouter à l’écran d’accueil ».</p>
+  </div>
+  <div class="rangee">
+    <button type="button" id="btn-plus-tard">Plus tard</button>
+    <button type="button" id="btn-jamais">Ne plus proposer</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-apropos" aria-labelledby="titre-apropos">
+  <button type="button" class="fermer" data-ferme aria-label="Fermer la fenêtre">×</button>
+  <h2 id="titre-apropos">À propos</h2>
+  <p>Version 1.0.0. Conçu par Tom Rougeaud avec Claude Haiku 5.5 (Anthropic).</p>
+  <p>Licence : CC BY-NC 4.0 (partage avec mention, sans usage commercial).</p>
+  <p>Limites connues : la dictée vocale dépend du navigateur et n’est pas disponible partout. Le plein écran n’existe pas sur iPhone : installe l’appli sur l’écran d’accueil.</p>
+  <div class="rangee"><button type="button" data-ouvre="dlg-installation">Installer l’appli</button></div>
+</dialog>
+
+<dialog id="dlg-confidentialite" aria-labelledby="titre-conf">
+  <button type="button" class="fermer" data-ferme aria-label="Fermer la fenêtre">×</button>
+  <h2 id="titre-conf">Confidentialité</h2>
+  <ul>
+    <li>Les questions, réponses et notes sont <strong>stockées uniquement sur cet appareil</strong>.</li>
+    <li>Rien n’est envoyé à un serveur ni à un tiers. Aucun traceur, aucune publicité.</li>
+    <li>Aucun nom ni photo n’est demandé.</li>
+    <li>L’export est un fichier que tu gardes et protèges toi-même.</li>
+    <li>La dictée vocale utilise le service de reconnaissance de ton navigateur, si tu la choisis.</li>
+  </ul>
+</dialog>
+
+<script>
+/* ===== SECTION : Constantes ===== */
+const CLE_PARTIE = 'eqg_v1_partie';        /* clé de stockage, préfixée par l’appli et le schéma */
+const CLE_INSTALL = 'eqg_v1_installation'; /* mémorise les choix d’installation */
+const NB_CASES = 10;
+const OPERATEURS = ['+', '−', '×', '÷', '^'];
+const CHIFFRES = '0123456789';
+const DELAI_PROPOSITION_MS = 20000;  /* ms avant de proposer l’installation */
+const JOURS_PLUS_TARD = 3;           /* jours avant de reproposer */
+const TAILLE_MAX_IMPORT = 200000;    /* octets : limite raisonnable pour un fichier d’import */
+const MAP_CLAVIER = { '+': '+', '-': '−', '*': '×', '/': '÷', '^': '^' };
+
+/* ===== SECTION : État ===== */
+let brouillon = Array(NB_CASES).fill('');  /* équation en cours de saisie */
+let caseActive = 0;
+let partie = null;                         /* partie en cours, ou null */
+let voirNotes = true;
+let actionPassage = null;
+let invitePrompt = null;                   /* événement d’installation Android, gardé en mémoire */
+const memoire = {};                        /* repli si le stockage du navigateur est indisponible */
+
+/* ===== SECTION : Stockage protégé ===== */
+// Lit une valeur JSON ; en cas d’erreur, utilise la copie en mémoire.
+function lire(cle) {
+  try {
+    const v = localStorage.getItem(cle);
+    return v ? JSON.parse(v) : (memoire[cle] ?? null);
+  } catch (e) {
+    return memoire[cle] ?? null;
+  }
+}
+// Écrit une valeur JSON ; signale un dépassement de quota à l’élève.
+function ecrire(cle, valeur) {
+  memoire[cle] = valeur;
+  try {
+    localStorage.setItem(cle, JSON.stringify(valeur));
+  } catch (e) {
+    if (e && e.name === 'QuotaExceededError') annoncer('Espace de stockage plein : la partie n’est plus sauvegardée.');
+  }
+}
+
+/* ===== SECTION : Affichage utilitaire ===== */
+// Affiche un message lisible pour l’élève (lecteurs d’écran compris).
+function annoncer(message) {
+  document.getElementById('annonce').textContent = message;
+}
+// Montre une seule vue et cache les autres.
+function afficherVue(id) {
+  ['vue-accueil', 'vue-saisie', 'vue-passage', 'vue-jeu', 'vue-fin'].forEach(v => {
+    document.getElementById(v).hidden = (v !== id);
+  });
+}
+// Affiche l’écran où l’on passe l’appareil à l’autre personne.
+function afficherPassage(titre, texte, suite) {
+  document.getElementById('titre-passage').textContent = titre;
+  document.getElementById('texte-passage').textContent = texte;
+  actionPassage = suite;
+  afficherVue('vue-passage');
+}
+// Dessine une grille de cases ; caché = points d’interrogation, notes sous chaque case.
+function dessinerGrille(conteneur, valeurs, options) {
+  conteneur.replaceChildren();
+  valeurs.forEach((v, i) => {
+    const cellule = document.createElement('div');
+    cellule.className = 'cellule';
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.className = 'case' + (options.actif === i ? ' actif' : '');
+    const texteCase = options.cacher ? '?' : (v || '·');
+    bouton.textContent = texteCase;
+    bouton.setAttribute('aria-label', 'Case ' + (i + 1) + ' : ' + (options.cacher ? 'cachée' : (v || 'vide')));
+    if (options.onClic) bouton.addEventListener('click', () => options.onClic(i));
+    else bouton.disabled = true;
+    cellule.append(bouton);
+    const notesCase = partie ? partie.notes.cases[i] : [];
+    if (options.notes && voirNotes && notesCase.length) {
+      const indice = document.createElement('div');
+      indice.className = 'indice';
+      indice.textContent = notesCase.join(' · ');
+      cellule.append(indice);
+    }
+    conteneur.append(cellule);
+  });
+}
+
+/* ===== SECTION : Équation : contrôle et calcul ===== */
+// Découpe les 10 cases en nombres et opérateurs, puis vérifie les règles.
+// Renvoie { jetons, valeur } ou lève une erreur au message clair.
+function analyser(cases) {
+  if (cases.some(c => c === '')) throw new Error('Remplis les 10 cases avant de valider.');
+  const ops = cases.filter(c => OPERATEURS.includes(c));
+  if (ops.length === 0) throw new Error('Il faut au moins un opérateur.');
+  if (new Set(ops).size !== ops.length) throw new Error('Un même opérateur ne peut pas être utilisé deux fois.');
+  const jetons = [];
+  let nombre = '';
+  for (const c of cases) {
+    if (CHIFFRES.includes(c)) { nombre += c; continue; }
+    if (nombre === '') throw new Error('Deux opérateurs se suivent, ou l’équation commence par un opérateur.');
+    jetons.push(nombre, c);
+    nombre = '';
+  }
+  if (nombre === '') throw new Error('L’équation doit finir par un chiffre.');
+  jetons.push(nombre);
+  for (let i = 0; i < jetons.length; i += 2) {
+    if (jetons[i].length > 1 && jetons[i][0] === '0') throw new Error('Un nombre ne commence pas par 0 (sauf 0 seul).');
+    jetons[i] = Number(jetons[i]);
+  }
+  const valeur = calculer(jetons);
+  if (valeur === null) throw new Error('Cette équation n’a pas de résultat valide (division par zéro ou nombre trop grand).');
+  return { jetons, valeur };
+}
+// Calcule la valeur en respectant les priorités : puissance, × ÷, puis + −.
+function calculer(jetons) {
+  const v = [...jetons];
+  if (!reduire(v, ['^'], (a, b) => Math.pow(a, b))) return null;
+  if (!reduire(v, ['×', '÷'], (a, b, op) => (op === '÷' ? (b === 0 ? null : a / b) : a * b))) return null;
+  if (!reduire(v, ['+', '−'], (a, b, op) => (op === '+' ? a + b : a - b))) return null;
+  const r = v[0];
+  return (v.length === 1 && Number.isFinite(r)) ? Math.round(r * 1e9) / 1e9 : null;
+}
+// Remplace chaque opération du groupe demandé par son résultat, de gauche à droite.
+function reduire(v, groupe, f) {
+  let i = 1;
+  while (i < v.length) {
+    if (groupe.includes(v[i])) {
+      const r = f(v[i - 1], v[i + 1], v[i]);
+      if (r === null || !Number.isFinite(r)) return false;
+      v.splice(i - 1, 3, r);
+    } else {
+      i += 2;
+    }
+  }
+  return true;
+}
+
+/* ===== SECTION : Saisie de l’équation ===== */
+// Ouvre l’écran de saisie avec une grille vide.
+function ouvrirSaisie() {
+  brouillon = Array(NB_CASES).fill('');
+  caseActive = 0;
+  afficherVue('vue-saisie');
+  rendreSaisie();
+  annoncer('');
+}
+// Redessine la grille de saisie.
+function rendreSaisie() {
+  dessinerGrille(document.getElementById('grille-saisie'), brouillon, {
+    cacher: false, actif: caseActive, notes: false,
+    onClic: i => { caseActive = i; rendreSaisie(); }
+  });
+}
+// Écrit un chiffre ou un symbole dans la case active, puis passe à la suivante.
+function placer(c) {
+  if (OPERATEURS.includes(c) && brouillon.includes(c) && brouillon[caseActive] !== c) {
+    annoncer('Ce symbole est déjà utilisé dans l’équation.');
+    return;
+  }
+  brouillon[caseActive] = c;
+  caseActive = Math.min(caseActive + 1, NB_CASES - 1);
+  annoncer('');
+  rendreSaisie();
+}
+// Efface la case active, ou la case précédente si la case active est vide.
+function effacerCase() {
+  if (brouillon[caseActive] === '' && caseActive > 0) caseActive--;
+  brouillon[caseActive] = '';
+  rendreSaisie();
+}
+// Valide la grille : si elle respecte les règles, la partie commence.
+function validerGrille() {
+  try {
+    analyser(brouillon);
+  } catch (e) {
+    annoncer(e.message);
+    return;
+  }
+  partie = {
+    secret: brouillon.slice(),
+    notes: { globales: [], cases: Array.from({ length: NB_CASES }, () => []) },
+    historique: [],
+    tour: 'devine',
+    mode: 'question',
+    enCours: true
+  };
+  ecrire(CLE_PARTIE, partie);
+  afficherPassage('Passe l’appareil', 'Passe l’appareil à la personne qui va deviner. L’équation reste cachée.', rendreJeu);
+}
+
+/* ===== SECTION : Partie ===== */
+// Affiche la vue de jeu selon le tour : devine ou répond.
+function rendreJeu() {
+  afficherVue('vue-jeu');
+  const devine = partie.tour === 'devine';
+  document.getElementById('zone-devine').hidden = !devine;
+  document.getElementById('zone-repond').hidden = devine;
+  document.getElementById('btn-voir-notes').setAttribute('aria-pressed', String(voirNotes));
+  document.getElementById('btn-voir-notes').textContent = voirNotes ? '👁 Masquer les notes' : '👁 Voir les notes';
+  dessinerGrille(document.getElementById('grille-jeu'), partie.secret, { cacher: devine, notes: true });
+  if (!devine) rendreReponse();
+  rendreHistorique();
+  rendreNotesGlobales();
+}
+// Remplit la zone de réponse : la question ou la proposition à valider.
+function rendreReponse() {
+  const dernier = partie.historique[partie.historique.length - 1];
+  const tentative = partie.mode === 'tentative';
+  document.getElementById('texte-a-repondre').textContent = (tentative ? 'Proposition : ' : 'Question : ') + dernier.texte;
+  document.getElementById('btn-valider').textContent = tentative ? '✓ Valider (bonne réponse)' : '✓ Valider (oui)';
+  document.getElementById('btn-refuser').textContent = tentative ? '✗ Refuser (fausse réponse)' : '✗ Refuser (non)';
+  document.getElementById('legende-reponse').textContent = 'Cette partie est visible par la personne qui a l’équation. Passe l’appareil à l’autre avant de jouer.';
+}
+// Liste les questions et réponses, avec le résultat écrit en toutes lettres.
+function rendreHistorique() {
+  const liste = document.getElementById('liste-historique');
+  liste.replaceChildren();
+  partie.historique.forEach(h => {
+    const li = document.createElement('li');
+    const type = h.type === 'tentative' ? 'Proposition' : 'Question';
+    li.textContent = type + ' : ' + h.texte + ' — ';
+    const r = document.createElement('span');
+    const libelles = { oui: '✓ oui', non: '✗ non', gagne: '★ trouvée', faux: '✗ fausse' };
+    r.textContent = h.reponse ? libelles[h.reponse] : 'en attente';
+    r.className = (h.reponse === 'oui' || h.reponse === 'gagne') ? 'reponse-oui' : 'reponse-non';
+    li.append(r);
+    liste.append(li);
+  });
+}
+// Liste les notes qui ne concernent aucune case précise.
+function rendreNotesGlobales() {
+  const liste = document.getElementById('liste-notes-globales');
+  liste.replaceChildren();
+  partie.notes.globales.forEach(n => {
+    const li = document.createElement('li');
+    li.textContent = n;
+    liste.append(li);
+  });
+}
+// Envoie une question écrite ou dictée : la personne qui a l’équation doit répondre.
+function envoyerQuestion(evt) {
+  evt.preventDefault();
+  const champ = document.getElementById('champ-question');
+  const texte = champ.value.trim();
+  if (!texte) { annoncer('Écris ta question avant de l’envoyer.'); return; }
+  partie.historique.push({ type: 'question', texte, reponse: null });
+  partie.tour = 'repond';
+  partie.mode = 'question';
+  ecrire(CLE_PARTIE, partie);
+  champ.value = '';
+  afficherPassage('Passe l’appareil', 'Passe l’appareil à la personne qui a l’équation. Elle va entendre la question.', () => {
+    rendreJeu();
+    lireAHaute(texte);
+  });
+}
+// Envoie une tentative de réponse : la personne qui a l’équation valide ou refuse.
+function envoyerTentative() {
+  const champ = document.getElementById('champ-tentative');
+  const texte = champ.value.trim();
+  if (!texte) { annoncer('Dis ou écris ta réponse avant de l’envoyer.'); return; }
+  partie.historique.push({ type: 'tentative', texte, reponse: null });
+  partie.tour = 'repond';
+  partie.mode = 'tentative';
+  ecrire(CLE_PARTIE, partie);
+  champ.value = '';
+  document.getElementById('zone-tentative').hidden = true;
+  afficherPassage('Passe l’appareil', 'Passe l’appareil à la personne qui a l’équation pour qu’elle valide ou refuse.', () => {
+    rendreJeu();
+    lireAHaute('Proposition : ' + texte);
+  });
+}
+// Enregistre la réponse de la personne qui a l’équation et passe la main.
+function repondre(valide) {
+  const dernier = partie.historique[partie.historique.length - 1];
+  const tentative = partie.mode === 'tentative';
+  if (tentative && valide) {
+    dernier.reponse = 'gagne';
+    partie.enCours = false;
+    ecrire(CLE_PARTIE, partie);
+    afficherFin(true);
+    return;
+  }
+  dernier.reponse = tentative ? 'faux' : (valide ? 'oui' : 'non');
+  partie.tour = 'devine';
+  ecrire(CLE_PARTIE, partie);
+  afficherPassage('Passe l’appareil', 'Passe l’appareil à la personne qui devine.', rendreJeu);
+}
+// Affiche l’écran de fin, avec l’équation révélée et son résultat.
+function afficherFin(gagnee) {
+  document.getElementById('titre-fin').textContent = gagnee ? 'Bravo, l’équation est trouvée !' : 'Partie terminée';
+  let resultat = '';
+  try { resultat = ' Résultat : ' + analyser(partie.secret).valeur + '.'; } catch (e) { resultat = ''; }
+  document.getElementById('texte-fin').textContent = 'L’équation était : ' + partie.secret.join(' ') + '.' + resultat;
+  dessinerGrille(document.getElementById('grille-fin'), partie.secret, { cacher: false, notes: true });
+  afficherVue('vue-fin');
+  annoncer(gagnee ? 'Bravo, l’équation est trouvée !' : 'Partie terminée.');
+}
+
+/* ===== SECTION : Voix ===== */
+const ReconnaissanceVocale = window.SpeechRecognition || window.webkitSpeechRecognition;
+// Lit un texte à voix haute, en français, si le navigateur le permet.
+function lireAHaute(texte) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(texte);
+  u.lang = 'fr-FR';
+  speechSynthesis.speak(u);
+}
+// Dicte une phrase dans le champ indiqué ; sans reconnaissance, l’élève écrit.
+function dicter(champ) {
+  if (!ReconnaissanceVocale) { annoncer('La dictée vocale n’est pas disponible ici : écris ta phrase.'); return; }
+  const r = new ReconnaissanceVocale();
+  r.lang = 'fr-FR';
+  r.interimResults = false;
+  r.onresult = e => { champ.value = e.results[0][0].transcript; };
+  r.onerror = () => annoncer('Je n’ai pas entendu. Réessaie ou écris ta phrase.');
+  annoncer('Je t’écoute…');
+  r.start();
+}
+
+/* ===== SECTION : Notes ===== */
+// Ouvre la fenêtre d’ajout de note, avec le choix de la case ou du global.
+function ouvrirNote() {
+  const select = document.getElementById('choix-portee');
+  select.replaceChildren();
+  const options = [['globale', 'Note générale']];
+  for (let i = 0; i < NB_CASES; i++) options.push([String(i), 'Case ' + (i + 1)]);
+  options.forEach(([val, txt]) => {
+    const o = document.createElement('option');
+    o.value = val;
+    o.textContent = txt;
+    select.append(o);
+  });
+  document.getElementById('champ-note').value = '';
+  document.getElementById('dlg-note').showModal();
+}
+// Ajoute la note à la case choisie ou aux notes générales.
+function enregistrerNote() {
+  const texte = document.getElementById('champ-note').value.trim();
+  if (!texte) return;
+  const portee = document.getElementById('choix-portee').value;
+  if (portee === 'globale') partie.notes.globales.push(texte);
+  else partie.notes.cases[Number(portee)].push(texte);
+  ecrire(CLE_PARTIE, partie);
+  document.getElementById('dlg-note').close();
+  rendreJeu();
+}
+
+/* ===== SECTION : Installation (PWA) ===== */
+// Vrai si l’appli tourne déjà installée sur l’écran d’accueil.
+function estInstallee() {
+  return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+}
+// Vrai si l’élève a dit « plus tard » récemment ou « ne plus proposer ».
+function installRefusee() {
+  const s = lire(CLE_INSTALL) || {};
+  if (s.jamais) return true;
+  return Boolean(s.reporte && Date.now() < s.reporte);
+}
+// Ouvre la fenêtre d’installation et choisit les bonnes instructions.
+function montrerInstallation() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  document.getElementById('install-android').hidden = ios || !invitePrompt;
+  document.getElementById('install-ios').hidden = !ios;
+  document.getElementById('install-autre').hidden = ios || Boolean(invitePrompt);
+  document.getElementById('dlg-installation').showModal();
+}
+// Lance l’installation Android, uniquement après un geste de l’élève.
+function lancerInstallation() {
+  if (!invitePrompt) return;
+  invitePrompt.prompt();
+  invitePrompt.userChoice.finally(() => { invitePrompt = null; });
+}
+
+/* ===== SECTION : Plein écran ===== */
+const btnPleinEcran = document.getElementById('btn-plein-ecran');
+// Plein écran : bouton masqué sur iPhone, où cette API n’existe pas pour une page web.
+function basculerPleinEcran() {
+  const d = document;
+  try {
+    if (d.fullscreenElement || d.webkitFullscreenElement) {
+      (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    } else {
+      const el = d.documentElement;
+      (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+    }
+  } catch (e) {
+    annoncer('Le plein écran n’est pas disponible ici.');
+  }
+}
+
+/* ===== SECTION : Données (export, import, effacement) ===== */
+// Télécharge la partie en JSON, sans aucune donnée identifiante.
+function exporterPartie() {
+  const contenu = JSON.stringify({ application: 'equation-guesser', version: 1, partie: partie }, null, 2);
+  const url = URL.createObjectURL(new Blob([contenu], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'equation-guesser-partie.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+// Vérifie un fichier d’import avant de l’appliquer ; lève une erreur sinon.
+function validerImport(obj) {
+  if (!obj || obj.application !== 'equation-guesser' || obj.version !== 1) throw new Error('Ce fichier n’est pas une partie Equation Guesser reconnue.');
+  const p = obj.partie;
+  if (!p || !Array.isArray(p.secret) || p.secret.length !== NB_CASES) throw new Error('La partie du fichier est incomplète.');
+  if (!p.secret.every(c => CHIFFRES.includes(c) || OPERATEURS.includes(c))) throw new Error('Une case du fichier est invalide.');
+  analyser(p.secret);
+  if (!p.notes || !Array.isArray(p.notes.globales) || !Array.isArray(p.notes.cases) || p.notes.cases.length !== NB_CASES) throw new Error('Les notes du fichier sont invalides.');
+  const textes = [...p.notes.globales, ...p.notes.cases.flat()];
+  if (!textes.every(t => typeof t === 'string' && t.length <= 200)) throw new Error('Une note du fichier est invalide.');
+  if (!Array.isArray(p.historique) || p.historique.length > 500) throw new Error('L’historique du fichier est invalide.');
+  if (!p.historique.every(h => h && typeof h.texte === 'string' && h.texte.length <= 300)) throw new Error('Une question du fichier est invalide.');
+  return { secret: p.secret, notes: p.notes, historique: p.historique, tour: 'devine', mode: 'question', enCours: Boolean(p.enCours) };
+}
+// Lit le fichier choisi, le valide, puis remplace la partie seulement s’il est correct.
+function importerFichier(fichier) {
+  if (fichier.size > TAILLE_MAX_IMPORT) { annoncer('Fichier trop lourd pour être importé.'); return; }
+  const lecteur = new FileReader();
+  lecteur.onload = () => {
+    try {
+      partie = validerImport(JSON.parse(String(lecteur.result)));
+      ecrire(CLE_PARTIE, partie);
+      annoncer('Partie importée.');
+      if (partie.enCours) rendreJeu(); else afficherFin(partie.historique.some(h => h.reponse === 'gagne'));
+    } catch (e) {
+      annoncer('Import refusé : ' + (e.message || 'fichier illisible') + ' Rien n’a été modifié.');
+    }
+  };
+  lecteur.onerror = () => annoncer('Le fichier n’a pas pu être lu.');
+  lecteur.readAsText(fichier);
+}
+// Efface toutes les données de l’appareil, après confirmation.
+function effacerDonnees() {
+  if (!confirm('Effacer toutes les parties enregistrées sur cet appareil ? C’est définitif.')) return;
+  partie = null;
+  ecrire(CLE_PARTIE, null);
+  afficherVue('vue-accueil');
+  annoncer('Données effacées.');
+}
+
+/* ===== SECTION : Gestion des événements ===== */
+// Relie les boutons de la page aux actions correspondantes.
+function brancherEvenements() {
+  document.getElementById('btn-nouvelle').addEventListener('click', ouvrirSaisie);
+  document.getElementById('btn-retour-accueil').addEventListener('click', () => afficherVue('vue-accueil'));
+  document.getElementById('btn-valider-grille').addEventListener('click', validerGrille);
+  document.getElementById('btn-effacer-case').addEventListener('click', effacerCase);
+  document.querySelectorAll('[data-chiffre]').forEach(b => b.addEventListener('click', () => placer(b.dataset.chiffre)));
+  document.querySelectorAll('[data-op]').forEach(b => b.addEventListener('click', () => placer(b.dataset.op)));
+  document.getElementById('btn-passage').addEventListener('click', () => { if (actionPassage) actionPassage(); });
+  document.getElementById('form-question').addEventListener('submit', envoyerQuestion);
+  document.getElementById('btn-dicter-question').addEventListener('click', () => dicter(document.getElementById('champ-question')));
+  document.getElementById('btn-tenter').addEventListener('click', () => {
+    document.getElementById('zone-tentative').hidden = false;
+    document.getElementById('champ-tentative').focus();
+  });
+  document.getElementById('btn-dicter-tentative').addEventListener('click', () => dicter(document.getElementById('champ-tentative')));
+  document.getElementById('btn-envoyer-tentative').addEventListener('click', envoyerTentative);
+  document.getElementById('btn-valider').addEventListener('click', () => repondre(true));
+  document.getElementById('btn-refuser').addEventListener('click', () => repondre(false));
+  document.getElementById('btn-voir-notes').addEventListener('click', () => { voirNotes = !voirNotes; rendreJeu(); });
+  document.getElementById('btn-ajouter-note').addEventListener('click', ouvrirNote);
+  document.getElementById('btn-enregistrer-note').addEventListener('click', enregistrerNote);
+  document.getElementById('btn-rejouer').addEventListener('click', () => { partie = null; ecrire(CLE_PARTIE, null); ouvrirSaisie(); });
+  btnPleinEcran.addEventListener('click', basculerPleinEcran);
+  document.addEventListener('fullscreenchange', () => {
+    btnPleinEcran.textContent = document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran';
+  });
+  document.querySelectorAll('[data-ouvre]').forEach(b => b.addEventListener('click', () => document.getElementById(b.dataset.ouvre).showModal()));
+  document.querySelectorAll('[data-ferme]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+  document.getElementById('btn-exporter').addEventListener('click', exporterPartie);
+  document.getElementById('btn-importer').addEventListener('click', () => document.getElementById('fichier-import').click());
+  document.getElementById('fichier-import').addEventListener('change', e => { if (e.target.files[0]) importerFichier(e.target.files[0]); });
+  document.getElementById('btn-effacer').addEventListener('click', effacerDonnees);
+  document.getElementById('btn-installer').addEventListener('click', lancerInstallation);
+  document.getElementById('btn-installer-accueil').addEventListener('click', montrerInstallation);
+  document.getElementById('btn-plus-tard').addEventListener('click', () => {
+    ecrire(CLE_INSTALL, { reporte: Date.now() + JOURS_PLUS_TARD * 86400000 });
+    document.getElementById('dlg-installation').close();
+  });
+  document.getElementById('btn-jamais').addEventListener('click', () => {
+    ecrire(CLE_INSTALL, { jamais: true });
+    document.getElementById('dlg-installation').close();
+  });
+  // Clavier : chiffres, symboles et flèches pour la saisie de l’équation.
+  document.addEventListener('keydown', e => {
+    if (document.getElementById('vue-saisie').hidden) return;
+    if (CHIFFRES.includes(e.key)) placer(e.key);
+    else if (MAP_CLAVIER[e.key]) placer(MAP_CLAVIER[e.key]);
+    else if (e.key === 'Backspace') { e.preventDefault(); effacerCase(); }
+    else if (e.key === 'ArrowLeft') { caseActive = Math.max(0, caseActive - 1); rendreSaisie(); }
+    else if (e.key === 'ArrowRight') { caseActive = Math.min(NB_CASES - 1, caseActive + 1); rendreSaisie(); }
+  });
+}
+// Propose l’installation après un délai, jamais pendant une partie.
+function programmerProposition() {
+  setTimeout(() => {
+    const accueil = !document.getElementById('vue-accueil').hidden;
+    if (accueil && !estInstallee() && !installRefusee()) montrerInstallation();
+  }, DELAI_PROPOSITION_MS);
+}
+
+/* ===== SECTION : Démarrage ===== */
+// Initialise l’appli : restaure la partie, branche les boutons, enregistre le service worker.
+function demarrer() {
+  try {
+    partie = lire(CLE_PARTIE);
+    if (partie && !Array.isArray(partie.secret)) partie = null;
+    if (!matchMedia('(display-mode: standalone)').matches && !navigator.standalone && !/iPhone|iPad|iPod/.test(navigator.userAgent) && !(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) {
+      btnPleinEcran.hidden = true;
+    }
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent)) btnPleinEcran.hidden = true;
+    brancherEvenements();
+    if (partie && partie.enCours) rendreJeu(); else afficherVue('vue-accueil');
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+    programmerProposition();
+  } catch (e) {
+    annoncer('Un problème est survenu, recommence.');
+  }
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); invitePrompt = e; });
+window.addEventListener('appinstalled', () => { ecrire(CLE_INSTALL, { installee: true }); document.getElementById('dlg-installation').close(); });
+window.addEventListener('error', () => annoncer('Un problème est survenu, recommence.'));
+document.addEventListener('DOMContentLoaded', demarrer);
+</script>
+</body>
+</html>
