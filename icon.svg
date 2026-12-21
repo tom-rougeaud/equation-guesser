@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!-- Projet : Equation Guesser · Auteur : Tom Rougeaud · Réalisé avec l’aide de l’IA : Claude Haiku 5.5 (Anthropic) --><rect width="512" height="512" rx="96" fill="#2b3a55"/><text x="256" y="300" font-family="Arial,sans-serif" font-size="190" font-weight="700" text-anchor="middle" fill="#f5f2ea">?=</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><!-- Projet : Equation Guesser · Auteur : Tom Rougeaud · Réalisé avec l’aide de l’IA : Claude Sonnet 5.5 (Anthropic) · Licence CC BY-NC 4.0 -->
+<rect width="100" height="100" fill="#f7f1e3"/>
+<circle cx="50" cy="38" r="28" fill="none" stroke="#1f3a8a" stroke-width="3"/>
+<g transform="translate(0,-12)"><path d="M24 50 A26 26 0 0 1 76 50 A13 13 0 0 0 50 50 A13 13 0 0 1 24 50 Z" fill="#b3202f"/><path d="M76 50 A26 26 0 0 1 24 50 A13 13 0 0 0 50 50 A13 13 0 0 1 76 50 Z" fill="#1f3a8a"/></g>
+<rect x="34" y="70" width="32" height="6" rx="3" fill="#1b1b24"/><rect x="34" y="80" width="32" height="6" rx="3" fill="#1b1b24"/>
+</svg>

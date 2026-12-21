@@ -1,113 +1,179 @@
 <!DOCTYPE html>
 <!--
-Projet : Equation Guesser  ·  Version : 1.0.0  ·  Date : 21/12/2026
+Projet : Equation Guesser  ·  Version : 1.1.0  ·  Date : 21/12/2026
 Auteur : Tom Rougeaud  ·  Licence : CC BY-NC 4.0
-Réalisé avec l’aide de l’IA : Claude Haiku 5.5 (Anthropic)
+Réalisé avec l’aide de l’IA : Claude Sonnet 5.5 (Anthropic)
 -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- CSP : aucune ressource distante ; scripts et styles intégrés au fichier uniquement -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self'; media-src 'self' blob:">
+<!-- CSP : aucune ressource distante, sauf l’adresse Supabase du duo (connect-src) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https://zfqzvwpjxmrlctxsmxch.supabase.co; media-src 'self' blob:">
 <title>Equation Guesser</title>
-<meta name="description" content="Jeu à deux : pose une équation de 10 cases, devine celle de l’autre.">
-<meta name="theme-color" content="#2b3a55">
+<meta name="description" content="Jeu de déduction à deux ou contre l’IA : devine l’équation cachée de 10 cases.">
+<meta name="theme-color" content="#1f3a8a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="images/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="images/icon-180.png">
 <style>
-/* ===== SECTION : Variables et base ===== */
-:root{--fond:#f5f2ea;--texte:#1f2a44;--ardoise:#4a5d7a;--marine:#2b3a55;--sauge:#3f7a73;--bord:#7d8aa0;--case:rgba(255,255,255,.6);--rayon:14px}
+/* ===== SECTION : Variables (palette dancheong, sans néon) ===== */
+:root{--ivoire:#f7f1e3;--encre:#1b1b24;--bleu:#1f3a8a;--bleu2:#2f56b5;--rouge:#b3202f;--safran:#e0a229;--jade:#1f7a63;--jade2:#17594a;--ardoise:#4a5d7a;--bord:#8b8f9c;--rayon:16px}
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:var(--fond);color:var(--texte);font-family:"Segoe UI",Arial,sans-serif;font-size:17px}
-body{padding-bottom:env(safe-area-inset-bottom)}
-/* Trame de points : motif léger, semi-transparent, sous le contenu */
-body::before{content:"";position:fixed;inset:0;background-image:radial-gradient(#9aa5b5 1px,transparent 1.3px);background-size:22px 22px;opacity:.35;pointer-events:none;z-index:0}
+html,body{margin:0;min-height:100%;background:var(--ivoire);color:var(--encre);font-family:"Segoe UI",Arial,sans-serif;font-size:17px}
+/* Trame de petits points, semi-transparente, sous le contenu */
+body::before{content:"";position:fixed;inset:0;background-image:radial-gradient(#7d8aa0 1px,transparent 1.4px);background-size:22px 22px;opacity:.3;pointer-events:none;z-index:0}
 header,main,footer{position:relative;z-index:1}
-main{max-width:680px;margin:0 auto;padding:16px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
-h1{font-size:1.5rem;margin:0}
+main{max-width:720px;margin:0 auto;padding:12px 16px 24px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+h1{font-size:1.35rem;margin:0;letter-spacing:.02em}
 h2{font-size:1.25rem;margin:.4rem 0}
-h3{font-size:1rem;margin:.8rem 0 .3rem}
-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 16px}
-section[hidden],[hidden]{display:none!important}
+h3{font-size:1rem;margin:.9rem 0 .3rem}
+[hidden]{display:none!important}
+
+/* ===== SECTION : En-tête avec bande dancheong ===== */
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));background:var(--bleu);color:#fff}
+header::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:8px;background:repeating-linear-gradient(90deg,var(--rouge) 0 28px,var(--safran) 28px 56px,var(--jade) 56px 84px,var(--ivoire) 84px 92px,var(--encre) 92px 120px)}
+.logo{display:flex;align-items:center;gap:10px}
+.logo svg{width:34px;height:34px}
+#btn-burger{background:#fff;color:var(--bleu);border-color:#fff;font-size:1.4rem;line-height:1}
+main{margin-top:14px}
 
 /* ===== SECTION : Boutons et champs ===== */
-button,summary{font:inherit;min-height:44px;min-width:44px;padding:8px 14px;border-radius:var(--rayon);border:2px solid var(--marine);background:transparent;color:var(--marine);cursor:pointer;touch-action:manipulation}
-button.principal{background:var(--marine);color:#fff}
-button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--sauge);outline-offset:2px}
+button,summary{font:inherit;min-height:44px;min-width:44px;padding:8px 14px;border-radius:var(--rayon);border:2px solid var(--bleu);background:#fff;color:var(--bleu);cursor:pointer;touch-action:manipulation;box-shadow:0 2px 0 rgba(27,27,36,.18)}
+button.principal{background:var(--bleu);color:#fff}
+button.rouge{background:var(--rouge);border-color:var(--rouge);color:#fff}
+button.jade{background:var(--jade);border-color:var(--jade);color:#fff}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--safran);outline-offset:2px}
 button:disabled{opacity:.5;cursor:default}
-input,select,textarea{font:inherit;min-height:44px;padding:8px 12px;border-radius:10px;border:2px solid var(--bord);background:#fff;color:var(--texte);width:100%}
+input,select,textarea{font:inherit;min-height:44px;padding:8px 12px;border-radius:12px;border:2px solid var(--bord);background:#fff;color:var(--encre);width:100%}
 label{display:block;font-weight:600;margin:.6rem 0 .2rem}
-.rangee{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
-.aide-saisie{font-size:.9rem;color:var(--ardoise)}
-#annonce{min-height:1.4em;margin:10px 0;font-weight:600}
+.rangee{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center}
+.rangee>*{flex:0 1 auto}
+.grand{flex:1 1 220px;text-align:left;padding:14px 16px}
+.grand small{display:block;font-weight:400;opacity:.9;margin-top:2px}
+.carte{background:rgba(255,255,255,.75);border:2px solid var(--bord);border-radius:var(--rayon);padding:12px;margin:10px 0}
+.aide{font-size:.92rem;color:var(--ardoise)}
+#annonce{min-height:1.3em;margin:6px 0;font-weight:700}
+.code-duo{font-size:2.2rem;letter-spacing:.3em;font-weight:800;text-align:center;background:#fff;border:3px solid var(--safran);border-radius:var(--rayon);padding:10px}
+.erreurs{font-weight:700;color:var(--rouge)}
 
-/* ===== SECTION : Grille des cases ===== */
-.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(46px,1fr));gap:8px;margin:12px 0}
-.cellule{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
-.case{width:100%;aspect-ratio:1/1;min-height:46px;font-size:1.5rem;font-weight:700;padding:0;border-radius:12px;background:var(--case);border:2px solid var(--bord);color:var(--texte)}
-.case.actif{outline:3px solid var(--sauge);outline-offset:1px}
-.case:disabled{opacity:1}
-/* Indice écrit sous chaque case : il ne chevauche jamais la case ni un autre texte */
-.indice{font-size:.8rem;color:var(--ardoise);text-align:center;overflow-wrap:anywhere;max-width:100%}
-.legende{font-size:.9rem;color:var(--ardoise)}
-.symboles{margin:8px 0;border:2px dashed var(--bord);border-radius:var(--rayon);padding:6px}
-.symboles summary{list-style:none;display:inline-flex;align-items:center}
-.symboles[open] summary{margin-bottom:6px}
+/* ===== SECTION : Grille des 10 cases ===== */
+.grille{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin:10px 0}
+.cellule{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.num{font-size:.75rem;color:var(--ardoise)}
+.case{width:100%;aspect-ratio:1/1;min-height:34px;padding:0;font-size:clamp(1rem,4.6vw,1.6rem);font-weight:800;border-radius:12px;border:3px solid var(--bleu);background:#fff;color:var(--encre)}
+.case.op{border-color:var(--rouge);background:#f6e4e4}
+.case.egal{border-color:var(--safran);background:#fbefd0}
+.case.cache{border-style:dashed;border-color:var(--bord);background:rgba(255,255,255,.6);color:var(--ardoise)}
+.case.actif{outline:3px solid var(--jade);outline-offset:1px}
+.case:disabled{opacity:1;cursor:default}
+.indice{font-size:.72rem;color:var(--ardoise);text-align:center;overflow-wrap:anywhere;max-width:100%}
+@media (max-width:560px){.grille{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.case{min-height:52px}}
+
+/* ===== SECTION : Blocs de question ===== */
+.blocs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.bloc{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:14px;color:#fff;font-weight:600;box-shadow:0 2px 0 rgba(27,27,36,.25);max-width:100%;overflow-wrap:anywhere}
+.bloc button{min-height:32px;min-width:32px;padding:0 6px;border-radius:10px;border:2px solid rgba(255,255,255,.8);background:transparent;color:#fff;box-shadow:none}
+.t-case_est,.t-case_val{background:var(--bleu2)}
+.t-pos_egal{background:var(--rouge)}
+.t-resultat,.t-resultat_long{background:var(--safran);color:var(--encre)}
+.t-resultat button,.t-resultat_long button{color:var(--encre);border-color:var(--encre)}
+.t-compte{background:var(--jade)}
+.t-compte_sym{background:var(--jade2)}
+.t-contient{background:var(--ardoise)}
+.champs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.phrase{font-weight:700;margin:.4rem 0}
 
 /* ===== SECTION : Historique et notes ===== */
 ol.historique,ul.notes{padding-left:1.2rem;margin:.3rem 0}
-ol.historique li,ul.notes li{margin:.2rem 0;overflow-wrap:anywhere}
-.reponse-oui{font-weight:700;color:var(--sauge)}
-.reponse-non{font-weight:700;color:var(--marine)}
+ol.historique li,ul.notes li{margin:.25rem 0;overflow-wrap:anywhere}
+.oui{font-weight:800;color:var(--jade)}
+.non{font-weight:800;color:var(--rouge)}
 
-/* ===== SECTION : Fenêtres (dialog) ===== */
-dialog{width:min(94vw,520px);border:2px solid var(--marine);border-radius:18px;background:var(--fond);color:var(--texte);padding:20px;max-height:90dvh;overflow:auto}
-dialog::backdrop{background:rgba(31,42,68,.45)}
-.fermer{position:sticky;top:0;float:right;font-size:1.4rem;line-height:1;margin:-6px -6px 4px 8px}
+/* ===== SECTION : Fenêtres et menu burger ===== */
+dialog{width:min(94vw,520px);border:3px solid var(--bleu);border-radius:20px;background:var(--ivoire);color:var(--encre);padding:18px;max-height:90dvh;overflow:auto}
+dialog::backdrop{background:rgba(27,27,36,.5)}
+dialog.panneau{margin:0 0 0 auto;height:100dvh;max-height:100dvh;width:min(86vw,340px);border-radius:20px 0 0 20px}
+dialog.panneau button.menu{display:block;width:100%;text-align:left;margin:6px 0}
+.fermer{position:sticky;top:0;float:right;font-size:1.4rem;line-height:1;margin:-4px -4px 4px 8px}
 .bloc-ios ol{padding-left:1.3rem}
-footer{padding:16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;font-size:.9rem;color:var(--ardoise)}
-footer button{font-size:.9rem;min-height:40px}
-
-/* ===== SECTION : Mouvement réduit ===== */
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 
-<!-- ===== SECTION : Structure de l’écran ===== -->
+<!-- ===== SECTION : En-tête ===== -->
 <header>
-  <h1>Equation Guesser</h1>
-  <div class="rangee">
-    <button type="button" id="btn-plein-ecran">Plein écran</button>
-    <button type="button" data-ouvre="dlg-aide">Règles</button>
+  <div class="logo">
+    <!-- Logo : disque taegeuk et signe égal -->
+    <img src="images/icon-32.png" width="34" height="34" alt="" aria-hidden="true">
+    <h1>Equation Guesser</h1>
   </div>
+  <button type="button" id="btn-burger" aria-label="Ouvrir le menu" aria-haspopup="dialog">☰</button>
 </header>
 
 <main>
   <p id="annonce" role="status" aria-live="polite"></p>
 
-  <!-- Accueil -->
-  <section id="vue-accueil">
-    <p>Un joueur pose une équation de 10 cases. L’autre pose des questions à voix haute, puis tente de la deviner.</p>
+  <!-- Accueil : choix Solo ou Duo -->
+  <section id="v-accueil">
+    <p>Devine l’équation cachée de <strong>10 cases</strong>, du genre <strong>59 × 2 ^ 4 = 944</strong>.</p>
     <div class="rangee">
-      <button type="button" class="principal" id="btn-nouvelle">Nouvelle partie</button>
-      <button type="button" id="btn-installer-accueil">Installer l’appli</button>
+      <button type="button" class="principal grand" id="btn-solo">Solo<small>Contre l’IA</small></button>
+      <button type="button" class="rouge grand" id="btn-duo">Duo<small>Avec un code à 6 chiffres</small></button>
     </div>
   </section>
 
-  <!-- Saisie de l’équation par la personne qui la pose -->
-  <section id="vue-saisie" hidden>
-    <h2>Pose l’équation</h2>
-    <p class="aide-saisie">Touche une case, puis un chiffre ou un symbole. Les nombres se forment avec plusieurs cases : 1 puis 2 donne 12.</p>
+  <!-- Menu Solo -->
+  <section id="v-solo" hidden>
+    <h2>Solo contre l’IA</h2>
+    <div class="rangee">
+      <button type="button" class="principal grand" id="btn-solo-devine">Je devine<small>L’IA cache une équation, tu poses des questions en blocs.</small></button>
+      <button type="button" class="jade grand" id="btn-solo-ia">L’IA devine<small>Tu poses l’équation et tu réponds Oui ou Non.</small></button>
+    </div>
+    <button type="button" data-retour>Retour</button>
+  </section>
+
+  <!-- Menu Duo -->
+  <section id="v-duo" hidden>
+    <h2>Duo</h2>
+    <div class="carte">
+      <h3>Créer une partie</h3>
+      <label for="duo-role">Ton rôle</label>
+      <select id="duo-role"><option value="holder">Je pose l’équation</option><option value="guesser">Je devine</option></select>
+      <label for="duo-mode">Mode</label>
+      <select id="duo-mode"><option value="voix">Vocal (questions à l’oral)</option><option value="auto">Automatique (questions en blocs)</option></select>
+      <div class="rangee"><button type="button" class="principal" id="btn-duo-creer">Créer et obtenir un code</button></div>
+    </div>
+    <div class="carte">
+      <h3>Rejoindre une partie</h3>
+      <label for="duo-code">Code à 6 chiffres</label>
+      <input id="duo-code" inputmode="numeric" maxlength="6" autocomplete="off" pattern="[0-9]{6}">
+      <div class="rangee"><button type="button" class="rouge" id="btn-duo-rejoindre">Rejoindre</button></div>
+    </div>
+    <button type="button" data-retour>Retour</button>
+  </section>
+
+  <!-- Attente (code à donner, adversaire absent…) -->
+  <section id="v-attente" hidden>
+    <h2 id="attente-titre"></h2>
+    <div class="code-duo" id="attente-code" hidden></div>
+    <p id="attente-texte"></p>
+    <button type="button" id="btn-quitter-attente">Quitter la partie</button>
+  </section>
+
+  <!-- Saisie d’une équation (pose ou tentative) -->
+  <section id="v-saisie" hidden>
+    <h2 id="saisie-titre">Pose l’équation</h2>
+    <p class="aide" id="saisie-aide">Touche une case, puis un chiffre ou un symbole. Il faut 10 cases, avec un seul = et un nombre seul à droite. Chaque opérateur ne sert qu’une fois.</p>
     <div id="grille-saisie" class="grille"></div>
     <div class="rangee" aria-label="Chiffres">
       <button type="button" data-chiffre="0">0</button><button type="button" data-chiffre="1">1</button><button type="button" data-chiffre="2">2</button><button type="button" data-chiffre="3">3</button><button type="button" data-chiffre="4">4</button>
       <button type="button" data-chiffre="5">5</button><button type="button" data-chiffre="6">6</button><button type="button" data-chiffre="7">7</button><button type="button" data-chiffre="8">8</button><button type="button" data-chiffre="9">9</button>
-      <button type="button" id="btn-effacer-case" aria-label="Effacer">⌫</button>
+      <button type="button" id="btn-effacer-case" aria-label="Effacer la case">⌫</button>
     </div>
-    <details class="symboles">
+    <details class="carte" id="symboles">
       <summary>＋ Symboles</summary>
       <div class="rangee">
         <button type="button" data-op="+" aria-label="plus">+</button>
@@ -115,60 +181,74 @@ footer button{font-size:.9rem;min-height:40px}
         <button type="button" data-op="×" aria-label="fois">×</button>
         <button type="button" data-op="÷" aria-label="divisé par">÷</button>
         <button type="button" data-op="^" aria-label="puissance">^</button>
+        <button type="button" data-op="=" aria-label="égal">=</button>
+        <button type="button" id="btn-gauche" aria-label="Case précédente">←</button>
+        <button type="button" id="btn-droite" aria-label="Case suivante">→</button>
       </div>
     </details>
     <div class="rangee">
-      <button type="button" class="principal" id="btn-valider-grille">Valider la grille</button>
-      <button type="button" id="btn-retour-accueil">Retour</button>
+      <button type="button" class="principal" id="btn-valider-saisie">Valider</button>
+      <button type="button" id="btn-annuler-saisie">Annuler</button>
     </div>
-  </section>
-
-  <!-- Passage de l’appareil -->
-  <section id="vue-passage" hidden>
-    <h2 id="titre-passage"></h2>
-    <p id="texte-passage"></p>
-    <button type="button" class="principal" id="btn-passage">Je suis prêt(e)</button>
   </section>
 
   <!-- Partie en cours -->
-  <section id="vue-jeu" hidden>
+  <section id="v-jeu" hidden>
+    <p id="etat-jeu" class="phrase"></p>
+    <p id="erreurs" class="erreurs" hidden></p>
     <div id="grille-jeu" class="grille"></div>
     <div class="rangee">
-      <button type="button" id="btn-voir-notes" aria-pressed="true">👁 Voir les notes</button>
-      <button type="button" id="btn-ajouter-note">+ Ajouter une note</button>
+      <button type="button" id="btn-voir-notes" aria-pressed="true">👁 Notes</button>
+      <button type="button" id="btn-ajouter-note">+ Note</button>
+      <button type="button" id="btn-quitter">Abandonner</button>
     </div>
 
-    <!-- Tour de la personne qui devine -->
-    <div id="zone-devine">
-      <form id="form-question" autocomplete="off">
-        <label for="champ-question">Ta question</label>
-        <input id="champ-question" type="text" maxlength="200" autocomplete="off">
-        <div class="rangee">
-          <button type="button" id="btn-dicter-question">🎤 Dicter</button>
-          <button type="submit" class="principal">Poser la question</button>
-        </div>
-      </form>
+    <!-- Zone de la personne qui devine : questions en blocs -->
+    <div id="zone-blocs" class="carte" hidden>
+      <h3>Ta question</h3>
+      <div id="blocs-question" class="blocs" aria-live="polite"></div>
+      <label for="choix-type">Ajouter un bloc</label>
+      <select id="choix-type"></select>
+      <div id="champs-bloc" class="champs"></div>
       <div class="rangee">
-        <button type="button" id="btn-tenter">Tenter une réponse</button>
+        <button type="button" id="btn-ajouter-bloc">+ Ajouter ce bloc</button>
+        <select id="choix-liaison" aria-label="Liaison des blocs" style="width:auto"><option value="et">Tous vrais (ET)</option><option value="ou">Un seul suffit (OU)</option></select>
       </div>
-      <div id="zone-tentative" hidden>
-        <label for="champ-tentative">Ta réponse (à voix haute ou par écrit)</label>
-        <input id="champ-tentative" type="text" maxlength="200" autocomplete="off">
-        <div class="rangee">
-          <button type="button" id="btn-dicter-tentative">🎤 Dicter</button>
-          <button type="button" class="principal" id="btn-envoyer-tentative">Envoyer ma réponse</button>
-        </div>
+      <p class="phrase" id="phrase-question"></p>
+      <div class="rangee"><button type="button" class="principal" id="btn-poser">Poser la question</button></div>
+    </div>
+
+    <!-- Zone de la personne qui devine : question à l’oral -->
+    <div id="zone-voix" class="carte" hidden>
+      <h3>Ta question</h3>
+      <label for="champ-question">Écris ou dicte ta question</label>
+      <input id="champ-question" type="text" maxlength="200" autocomplete="off">
+      <div class="rangee">
+        <button type="button" id="btn-dicter-question">🎤 Dicter</button>
+        <button type="button" class="principal" id="btn-poser-voix">Poser la question</button>
       </div>
     </div>
 
-    <!-- Tour de la personne qui a l’équation -->
-    <div id="zone-repond" hidden>
-      <p id="texte-a-repondre" aria-live="polite"></p>
+    <!-- Tentative -->
+    <div id="zone-tenter" class="rangee" hidden>
+      <button type="button" class="rouge" id="btn-tenter">Tenter une réponse</button>
+    </div>
+    <div id="zone-tenter-voix" class="carte" hidden>
+      <label for="champ-tentative">Ta réponse (par exemple : 59 fois 2 puissance 4 égale 944)</label>
+      <input id="champ-tentative" type="text" maxlength="200" autocomplete="off">
       <div class="rangee">
-        <button type="button" class="principal" id="btn-valider">✓ Valider</button>
-        <button type="button" id="btn-refuser">✗ Refuser</button>
+        <button type="button" id="btn-dicter-tentative">🎤 Dicter</button>
+        <button type="button" class="rouge" id="btn-envoyer-tentative">Envoyer ma réponse</button>
       </div>
-      <p class="legende" id="legende-reponse"></p>
+    </div>
+
+    <!-- Zone de la personne qui a l’équation : répondre -->
+    <div id="zone-repondre" class="carte" hidden>
+      <p class="phrase" id="texte-repondre"></p>
+      <div class="rangee">
+        <button type="button" class="jade" id="btn-oui">✓ Oui / Valider</button>
+        <button type="button" class="rouge" id="btn-non">✗ Non / Refuser</button>
+      </div>
     </div>
 
     <h3>Historique</h3>
@@ -178,38 +258,40 @@ footer button{font-size:.9rem;min-height:40px}
   </section>
 
   <!-- Fin de partie -->
-  <section id="vue-fin" hidden>
+  <section id="v-fin" hidden>
     <h2 id="titre-fin"></h2>
     <p id="texte-fin"></p>
     <div id="grille-fin" class="grille"></div>
-    <div class="rangee">
-      <button type="button" class="principal" id="btn-rejouer">Rejouer</button>
-    </div>
+    <div class="rangee"><button type="button" class="principal" id="btn-rejouer">Rejouer</button></div>
   </section>
 </main>
 
-<footer>
-  <button type="button" data-ouvre="dlg-apropos">À propos</button>
-  <button type="button" data-ouvre="dlg-confidentialite">Confidentialité</button>
-  <button type="button" id="btn-exporter">Exporter ma partie</button>
-  <button type="button" id="btn-importer">Importer une partie</button>
+<!-- ===== Menu burger ===== -->
+<dialog id="dlg-menu" class="panneau" aria-label="Menu">
+  <button type="button" class="fermer" data-ferme aria-label="Fermer le menu">×</button>
+  <h2>Menu</h2>
+  <button type="button" class="menu" data-ouvre="dlg-aide">Règles</button>
+  <button type="button" class="menu" id="btn-menu-installer">Installer l’appli</button>
+  <button type="button" class="menu" id="btn-plein-ecran">Plein écran</button>
+  <button type="button" class="menu" data-ouvre="dlg-apropos">À propos</button>
+  <button type="button" class="menu" data-ouvre="dlg-confidentialite">Confidentialité</button>
+  <button type="button" class="menu" id="btn-exporter">Exporter ma partie</button>
+  <button type="button" class="menu" id="btn-importer">Importer une partie</button>
+  <button type="button" class="menu" id="btn-effacer">Effacer mes données</button>
   <input type="file" id="fichier-import" accept="application/json,.json" hidden>
-  <button type="button" id="btn-effacer">Effacer mes données</button>
-</footer>
+</dialog>
 
-<!-- ===== Fenêtres ===== -->
 <dialog id="dlg-aide" aria-labelledby="titre-aide">
   <button type="button" class="fermer" data-ferme aria-label="Fermer la fenêtre">×</button>
   <h2 id="titre-aide">Règles du jeu</h2>
   <ul>
-    <li>La personne qui pose l’équation remplit <strong>10 cases</strong>.</li>
-    <li>Une case contient <strong>un chiffre</strong> ou <strong>un symbole</strong> : + − × ÷ ^ (^ = puissance).</li>
-    <li>Chaque <strong>symbole ne sert qu’une fois</strong>.</li>
-    <li>Pas de virgule : pour 9, on écrit 9.</li>
-    <li>L’équation commence et finit par un chiffre. Les priorités de calcul sont celles des maths.</li>
-    <li>La personne qui devine pose une question. L’autre répond <strong>Valider</strong> ou <strong>Refuser</strong>.</li>
-    <li>Quand elle pense avoir trouvé, elle tente une réponse. Si c’est juste, la partie est gagnée.</li>
-    <li>Chacun joue à son tour : tant que la question ou la réponse n’est pas envoyée, l’autre attend.</li>
+    <li>L’équation a <strong>10 cases</strong>, par exemple <strong>59 × 2 ^ 4 = 944</strong>.</li>
+    <li>Une case contient un <strong>chiffre</strong> ou un symbole : + − × ÷ ^ =.</li>
+    <li>Un seul <strong>=</strong>. À droite : <strong>un nombre seul</strong>. L’équation doit être <strong>vraie</strong>.</li>
+    <li>Chaque opérateur (+ − × ÷ ^) ne sert <strong>qu’une fois</strong>. Pas de virgule.</li>
+    <li>La personne qui devine pose des questions en blocs (ou à l’oral en duo vocal).</li>
+    <li>Si tu détiens l’équation et que tu donnes <strong>2 mauvaises indications</strong>, tu as perdu.</li>
+    <li>Quand la réponse tentée est juste, la partie est gagnée.</li>
   </ul>
 </dialog>
 
@@ -220,28 +302,22 @@ footer button{font-size:.9rem;min-height:40px}
   <textarea id="champ-note" rows="3" maxlength="200" autocomplete="off"></textarea>
   <label for="choix-portee">Où l’écrire ?</label>
   <select id="choix-portee"></select>
-  <div class="rangee">
-    <button type="button" class="principal" id="btn-enregistrer-note">Enregistrer la note</button>
-  </div>
+  <div class="rangee"><button type="button" class="principal" id="btn-enregistrer-note">Enregistrer</button></div>
 </dialog>
 
 <dialog id="dlg-installation" aria-labelledby="titre-install">
   <button type="button" class="fermer" data-ferme aria-label="Fermer la fenêtre">×</button>
   <h2 id="titre-install">Installer l’appli</h2>
-  <p>Installer l’appli la place sur ton écran d’accueil. Rien n’est envoyé à un tiers : tes parties restent sur cet appareil.</p>
-  <div id="install-android" hidden>
-    <button type="button" class="principal" id="btn-installer">Installer l’appli</button>
-  </div>
+  <p>Installer l’appli la place sur ton écran d’accueil. Rien n’est envoyé à un tiers pour cela.</p>
+  <div id="install-android" hidden><button type="button" class="principal" id="btn-installer">Installer l’appli</button></div>
   <div id="install-ios" class="bloc-ios" hidden>
     <ol>
-      <li>Touche le bouton <strong>Partager</strong> (le carré avec une flèche vers le haut) dans Safari.</li>
+      <li>Touche <strong>Partager</strong> (le carré avec une flèche vers le haut) dans Safari.</li>
       <li>Fais défiler, puis touche <strong>Sur l’écran d’accueil</strong>.</li>
       <li>Touche <strong>Ajouter</strong>.</li>
     </ol>
   </div>
-  <div id="install-autre" hidden>
-    <p>Ton navigateur n’affiche pas l’installation directe. Utilise le menu du navigateur, puis « Installer » ou « Ajouter à l’écran d’accueil ».</p>
-  </div>
+  <div id="install-autre" hidden><p>Ton navigateur n’affiche pas l’installation directe. Utilise son menu, puis « Installer » ou « Ajouter à l’écran d’accueil ».</p></div>
   <div class="rangee">
     <button type="button" id="btn-plus-tard">Plus tard</button>
     <button type="button" id="btn-jamais">Ne plus proposer</button>
@@ -251,550 +327,1039 @@ footer button{font-size:.9rem;min-height:40px}
 <dialog id="dlg-apropos" aria-labelledby="titre-apropos">
   <button type="button" class="fermer" data-ferme aria-label="Fermer la fenêtre">×</button>
   <h2 id="titre-apropos">À propos</h2>
-  <p>Version 1.0.0. Conçu par Tom Rougeaud avec Claude Haiku 5.5 (Anthropic).</p>
+  <p>Version 1.1.0. Conçu par Tom Rougeaud avec Claude Sonnet 5.5 (Anthropic).</p>
   <p>Licence : CC BY-NC 4.0 (partage avec mention, sans usage commercial).</p>
-  <p>Limites connues : la dictée vocale dépend du navigateur et n’est pas disponible partout. Le plein écran n’existe pas sur iPhone : installe l’appli sur l’écran d’accueil.</p>
-  <div class="rangee"><button type="button" data-ouvre="dlg-installation">Installer l’appli</button></div>
+  <p>Limites connues : la dictée vocale dépend du navigateur. Le plein écran n’existe pas sur iPhone : installe l’appli sur l’écran d’accueil. L’export ne marche que pour les parties solo.</p>
 </dialog>
 
 <dialog id="dlg-confidentialite" aria-labelledby="titre-conf">
   <button type="button" class="fermer" data-ferme aria-label="Fermer la fenêtre">×</button>
   <h2 id="titre-conf">Confidentialité</h2>
   <ul>
-    <li>Les questions, réponses et notes sont <strong>stockées uniquement sur cet appareil</strong>.</li>
-    <li>Rien n’est envoyé à un serveur ni à un tiers. Aucun traceur, aucune publicité.</li>
-    <li>Aucun nom ni photo n’est demandé.</li>
+    <li><strong>Solo</strong> : tout reste sur cet appareil. Rien n’est envoyé.</li>
+    <li><strong>Duo</strong> : seuls le code à 6 chiffres, les questions et les réponses passent par un serveur (Supabase) pour relier les deux appareils. <strong>L’équation secrète n’est jamais envoyée</strong> avant la fin de la partie. Les salles sont effacées au bout de 24 h.</li>
+    <li>Aucun nom, aucune photo, aucun traceur, aucune publicité.</li>
+    <li>La dictée vocale utilise la reconnaissance de ton navigateur, si tu la choisis.</li>
     <li>L’export est un fichier que tu gardes et protèges toi-même.</li>
-    <li>La dictée vocale utilise le service de reconnaissance de ton navigateur, si tu la choisis.</li>
   </ul>
 </dialog>
 
 <script>
-/* ===== SECTION : Constantes ===== */
-const CLE_PARTIE = 'eqg_v1_partie';        /* clé de stockage, préfixée par l’appli et le schéma */
-const CLE_INSTALL = 'eqg_v1_installation'; /* mémorise les choix d’installation */
+/* ===== MOTEUR DU JEU ===== */
+/* ===== SECTION : Constantes du jeu ===== */
 const NB_CASES = 10;
-const OPERATEURS = ['+', '−', '×', '÷', '^'];
+const OPS = ['+', '−', '×', '÷', '^'];      /* opérateurs : chacun ne sert qu’une fois */
 const CHIFFRES = '0123456789';
-const DELAI_PROPOSITION_MS = 20000;  /* ms avant de proposer l’installation */
-const JOURS_PLUS_TARD = 3;           /* jours avant de reproposer */
-const TAILLE_MAX_IMPORT = 200000;    /* octets : limite raisonnable pour un fichier d’import */
-const MAP_CLAVIER = { '+': '+', '-': '−', '*': '×', '/': '÷', '^': '^' };
+const TOUS_SYMBOLES = CHIFFRES.split('').concat(OPS, ['=']);
+const MAX_PUISSANCE = 30;                   /* exposant maximal accepté (évite les nombres géants) */
+const MAX_ERREURS = 2;                      /* 2 mauvaises indications = défaite */
+const COMPARAISONS = ['=', '≠', '<', '≤', '>', '≥'];
+
+/* ===== SECTION : Calcul exact en fractions (aucune erreur d’arrondi) ===== */
+// Plus grand diviseur commun de deux entiers.
+function pgcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { const t = a % b; a = b; b = t; } return a; }
+// Fraction réduite {n, d} ; renvoie null si un nombre sort de la zone sûre de JavaScript.
+function frac(n, d) {
+  if (!Number.isSafeInteger(n) || !Number.isSafeInteger(d) || d === 0) return null;
+  if (d < 0) { n = -n; d = -d; }
+  const g = pgcd(n, d) || 1;
+  return { n: n / g, d: d / g };
+}
+function fadd(a, b) { return a && b ? frac(a.n * b.d + b.n * a.d, a.d * b.d) : null; }
+function fsub(a, b) { return a && b ? frac(a.n * b.d - b.n * a.d, a.d * b.d) : null; }
+function fmul(a, b) { return a && b ? frac(a.n * b.n, a.d * b.d) : null; }
+function fdiv(a, b) { return a && b && b.n !== 0 ? frac(a.n * b.d, a.d * b.n) : null; }
+// Puissance entière positive ou nulle ; 0^0 est refusé.
+function fpow(a, e) {
+  if (!a || e < 0 || e > MAX_PUISSANCE || !Number.isInteger(e)) return null;
+  if (e === 0) return a.n === 0 ? null : { n: 1, d: 1 };
+  let r = { n: 1, d: 1 };
+  for (let i = 0; i < e; i++) { r = fmul(r, a); if (!r) return null; }
+  return r;
+}
+// Écrit une fraction pour un message : 12 ou 7/2.
+function ecrireFrac(f) { return f.d === 1 ? String(f.n) : f.n + '/' + f.d; }
+
+// Calcule la partie gauche (liste de nombres et d’opérateurs) avec les priorités : ^, puis × ÷, puis + −.
+function calculer(jetons) {
+  const v = jetons.slice();
+  const passe = (groupe, f) => {
+    let i = 1;
+    while (i < v.length) {
+      if (groupe.includes(v[i])) {
+        const r = f(v[i - 1], v[i + 1], v[i]);
+        if (!r) return false;
+        v.splice(i - 1, 3, r);
+      } else i += 2;
+    }
+    return true;
+  };
+  if (!passe(['^'], (a, b) => (b.d === 1 ? fpow(a, b.n) : null))) return null;
+  if (!passe(['×', '÷'], (a, b, o) => (o === '×' ? fmul(a, b) : fdiv(a, b)))) return null;
+  if (!passe(['+', '−'], (a, b, o) => (o === '+' ? fadd(a, b) : fsub(a, b)))) return null;
+  return v.length === 1 ? v[0] : null;
+}
+
+/* ===== SECTION : Contrôle d’une équation de 10 cases ===== */
+// Contrôle toutes les règles ; renvoie { ok, msg, gauche, droite, eq } (msg clair si refus).
+function verifierEquation(cases) {
+  const non = msg => ({ ok: false, msg });
+  if (!Array.isArray(cases) || cases.length !== NB_CASES) return non('Il faut exactement 10 cases.');
+  if (cases.some(c => !TOUS_SYMBOLES.includes(c))) return non('Toutes les cases doivent être remplies avec un chiffre ou un symbole.');
+  const egaux = cases.filter(c => c === '=').length;
+  if (egaux !== 1) return non(egaux === 0 ? 'Il faut un signe = dans l’équation.' : 'Un seul signe = est permis.');
+  const eq = cases.indexOf('=');
+  const gaucheCases = cases.slice(0, eq), droiteCases = cases.slice(eq + 1);
+  if (droiteCases.length === 0) return non('Il faut un nombre à droite du signe =.');
+  if (!droiteCases.every(c => CHIFFRES.includes(c))) return non('À droite du signe =, il ne doit y avoir qu’un nombre (des chiffres).');
+  if (droiteCases.length > 1 && droiteCases[0] === '0') return non('Le nombre de droite ne commence pas par 0.');
+  if (gaucheCases.length < 3) return non('Il faut une opération à gauche du signe =.');
+  const ops = gaucheCases.filter(c => OPS.includes(c));
+  if (ops.length === 0) return non('Il faut au moins un opérateur à gauche du signe =.');
+  if (new Set(ops).size !== ops.length) return non('Un même opérateur ne peut servir qu’une seule fois.');
+  if (!CHIFFRES.includes(gaucheCases[0]) || !CHIFFRES.includes(gaucheCases[gaucheCases.length - 1])) return non('L’opération doit commencer et finir par un chiffre.');
+  const jetons = [];
+  let nombre = '';
+  for (const c of gaucheCases) {
+    if (CHIFFRES.includes(c)) { nombre += c; continue; }
+    if (nombre === '') return non('Deux opérateurs ne peuvent pas se suivre.');
+    jetons.push(nombre, c); nombre = '';
+  }
+  jetons.push(nombre);
+  for (let i = 0; i < jetons.length; i += 2) {
+    if (jetons[i].length > 1 && jetons[i][0] === '0') return non('Un nombre ne commence pas par 0 (sauf 0 seul).');
+    jetons[i] = frac(Number(jetons[i]), 1);
+  }
+  const g = calculer(jetons);
+  if (!g) return non('Ce calcul n’a pas de résultat valide (division par zéro, puissance interdite ou nombre trop grand).');
+  const d = frac(Number(droiteCases.join('')), 1);
+  if (g.n !== d.n || g.d !== d.d) return non('Cette équation est fausse : le côté gauche vaut ' + ecrireFrac(g) + ', pas ' + ecrireFrac(d) + '.');
+  return { ok: true, msg: '', gauche: g, droite: d, eq };
+}
+
+/* ===== SECTION : Équation au hasard (pour l’IA qui cache une équation) ===== */
+// Mélange un tableau (Fisher-Yates) et le renvoie.
+function melanger(t) { const a = t.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// Tire un entier entre a et b inclus.
+function alea(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+// Fabrique une équation vraie de 10 cases au hasard, en vérifiant toutes les règles.
+function genererEquation() {
+  for (let essai = 0; essai < 300000; essai++) {
+    const k = alea(1, 4);
+    const ops = melanger(OPS).slice(0, k);
+    const longueurs = [];
+    let total = k;
+    for (let i = 0; i <= k; i++) { const l = Math.random() < 0.55 ? 1 : (Math.random() < 0.75 ? 2 : 3); longueurs.push(l); total += l; }
+    if (total > 8) continue;
+    const gauche = [];
+    for (let i = 0; i <= k; i++) {
+      let s = '';
+      for (let j = 0; j < longueurs[i]; j++) s += (j === 0 && longueurs[i] > 1) ? String(alea(1, 9)) : String(alea(0, 9));
+      for (const ch of s) gauche.push(ch);
+      if (i < k) gauche.push(ops[i]);
+    }
+    const jetons = [];
+    let nb = '';
+    for (const c of gauche) { if (CHIFFRES.includes(c)) nb += c; else { jetons.push(frac(Number(nb), 1), c); nb = ''; } }
+    jetons.push(frac(Number(nb), 1));
+    if (jetons.some((j, i) => i % 2 === 0 && !j)) continue;
+    const val = calculer(jetons);
+    if (!val || val.d !== 1 || val.n < 0) continue;
+    const droite = String(val.n);
+    if (gauche.length + 1 + droite.length !== NB_CASES) continue;
+    const cases = gauche.concat(['='], droite.split(''));
+    if (verifierEquation(cases).ok) return cases;
+  }
+  return '59×2^4=944'.split('');
+}
+
+/* ===== SECTION : Lecture d’une phrase dictée ===== */
+// Transforme « 59 fois 2 puissance 4 égale 944 » en 10 cases ; renvoie null si ce n’est pas possible.
+function lireDictee(texte) {
+  let t = ' ' + String(texte).toLowerCase().replace(/,/g, ' ') + ' ';
+  const mots = [[/ est égal à | égale | égal | égaux /g, ' = '], [/ multiplié par | multiplier par | fois | x | \* /g, ' × '], [/ divisé par | divisé | sur | \/ /g, ' ÷ '],
+    [/ puissance | exposant /g, ' ^ '], [/ plus | \+ /g, ' + '], [/ moins | - | – /g, ' − ']];
+  for (let r = 0; r < 2; r++) for (const [re, rep] of mots) t = t.replace(re, rep);
+  const cases = [];
+  for (const ch of t) {
+    if (CHIFFRES.includes(ch)) cases.push(ch);
+    else if (OPS.includes(ch) || ch === '=') cases.push(ch);
+    else if (ch === '−' || ch === '–') cases.push('−');
+  }
+  return cases.length === NB_CASES ? cases : null;
+}
+
+/* ===== SECTION : Blocs de questions ===== */
+const MOTS_CMP = { '=': 'égal(e) à', '≠': 'différent(e) de', '<': 'inférieur(e) à', '≤': 'inférieur(e) ou égal(e) à', '>': 'supérieur(e) à', '≥': 'supérieur(e) ou égal(e) à' };
+const LIBELLES_SYMBOLE = (() => {
+  const o = [['chiffre', 'un chiffre'], ['pair', 'un chiffre pair'], ['impair', 'un chiffre impair'], ['op', 'un opérateur']];
+  CHIFFRES.split('').forEach(c => o.push([c, 'le chiffre ' + c]));
+  OPS.forEach(c => o.push([c, 'le symbole ' + c]));
+  o.push(['=', 'le signe =']);
+  return o;
+})();
+const LIBELLES_COMPTE = [['chiffres', 'chiffres'], ['pairs', 'chiffres pairs'], ['impairs', 'chiffres impairs'], ['operateurs', 'opérateurs'], ['nombres', 'nombres (groupes de chiffres)']];
+const OPTIONS_SYMBOLE_SIMPLE = TOUS_SYMBOLES.map(s => [s, s === '=' ? 'le signe =' : (CHIFFRES.includes(s) ? 'le chiffre ' + s : 'le symbole ' + s)]);
+const CASES_OPTIONS = Array.from({ length: NB_CASES }, (_, i) => [String(i + 1), 'case ' + (i + 1)]);
+
+/* Types de blocs : libellé, couleur (classe t-…), et champs à remplir. */
+const TYPES_BLOCS = {
+  case_est:      { lib: 'La case n est… (nature)',        champs: [{ k: 'n', t: 'case' }, { k: 'neg', t: 'sel', o: [['0', 'est'], ['1', 'n’est pas']] }, { k: 's', t: 'sel', o: LIBELLES_SYMBOLE }] },
+  case_val:      { lib: 'Valeur de la case n',            champs: [{ k: 'n', t: 'case' }, { k: 'cmp', t: 'cmp' }, { k: 'v', t: 'num', min: 0, max: 9 }] },
+  pos_egal:      { lib: 'Place du signe =',               champs: [{ k: 'cmp', t: 'cmp' }, { k: 'v', t: 'num', min: 1, max: 10 }] },
+  resultat:      { lib: 'Résultat (après le =)',          champs: [{ k: 'cmp', t: 'cmp' }, { k: 'v', t: 'num', min: 0, max: 999999999 }] },
+  resultat_long: { lib: 'Nombre de chiffres du résultat', champs: [{ k: 'cmp', t: 'cmp' }, { k: 'v', t: 'num', min: 1, max: 9 }] },
+  compte:        { lib: 'Combien de… (chiffres, opérateurs)', champs: [{ k: 'w', t: 'sel', o: LIBELLES_COMPTE }, { k: 'cmp', t: 'cmp' }, { k: 'v', t: 'num', min: 0, max: 10 }] },
+  compte_sym:    { lib: 'Combien de fois un symbole',     champs: [{ k: 's', t: 'sel', o: OPTIONS_SYMBOLE_SIMPLE }, { k: 'cmp', t: 'cmp' }, { k: 'v', t: 'num', min: 0, max: 10 }] },
+  contient:      { lib: 'L’équation contient un symbole', champs: [{ k: 's', t: 'sel', o: OPTIONS_SYMBOLE_SIMPLE }, { k: 'neg', t: 'sel', o: [['0', 'est présent'], ['1', 'est absent']] }] }
+};
+const NB_BLOCS_MAX = 5;
+
+// Compare deux nombres avec un des six signes.
+function comparer(c, a, b) {
+  switch (c) { case '=': return a === b; case '≠': return a !== b; case '<': return a < b; case '≤': return a <= b; case '>': return a > b; case '≥': return a >= b; default: return false; }
+}
+// Dit si un symbole entre dans la catégorie demandée (chiffre, pair, opérateur, symbole précis…).
+function correspond(s, sym) {
+  const estChiffre = CHIFFRES.includes(sym);
+  if (s === 'chiffre') return estChiffre;
+  if (s === 'pair') return estChiffre && Number(sym) % 2 === 0;
+  if (s === 'impair') return estChiffre && Number(sym) % 2 === 1;
+  if (s === 'op') return OPS.includes(sym);
+  return sym === s;
+}
+// Donne le mot lisible d’un choix dans une liste [valeur, libellé].
+function libelle(liste, val) { const f = liste.find(x => x[0] === String(val)); return f ? f[1] : String(val); }
+// Décrit un bloc par une phrase en français.
+function decrireBloc(b) {
+  const cmp = MOTS_CMP[b.cmp] || '';
+  const m = cmp.replace(/\(e\)/g, '');       /* forme masculine */
+  const f = cmp.replace(/\(e\)/g, 'e');      /* forme féminine */
+  switch (b.t) {
+    case 'case_est': return 'La case ' + b.n + ' ' + (b.neg ? 'n’est pas ' : 'est ') + libelle(LIBELLES_SYMBOLE, b.s);
+    case 'case_val': return 'La valeur de la case ' + b.n + ' est ' + f + ' ' + b.v;
+    case 'pos_egal': return 'Le numéro de la case du signe = est ' + m + ' ' + b.v;
+    case 'resultat': return 'Le résultat (après le =) est ' + m + ' ' + b.v;
+    case 'resultat_long': return 'Le résultat a un nombre de chiffres ' + m + ' ' + b.v;
+    case 'compte': { const l = libelle(LIBELLES_COMPTE, b.w); return 'Le nombre ' + (/^[aeiouéè]/i.test(l) ? 'd’' : 'de ') + l + ' est ' + m + ' ' + b.v; }
+    case 'compte_sym': return 'Le nombre de fois où apparaît ' + libelle(OPTIONS_SYMBOLE_SIMPLE, b.s) + ' est ' + m + ' ' + b.v;
+    case 'contient': return 'L’équation ' + (b.neg ? 'ne contient pas ' : 'contient ') + libelle(OPTIONS_SYMBOLE_SIMPLE, b.s);
+    default: return '?';
+  }
+}
+// Décrit toute la question (blocs liés par ET ou OU).
+function decrireQuestion(q) {
+  const liaison = q.liaison === 'ou' ? ' OU ' : ' ET ';
+  return q.blocs.map(decrireBloc).join(liaison) + ' ?';
+}
+// Calcule les repères d’une équation : place du =, résultat, nombre de chiffres du résultat.
+function reperes(cases) {
+  const eq = cases.indexOf('=');
+  const res = cases.slice(eq + 1).join('');
+  return { eq, res: Number(res), resLong: res.length };
+}
+// Évalue un bloc sur une équation (vrai ou faux). Une case qui n’est pas un chiffre rend les blocs « valeur » faux.
+function evaluerBloc(b, cases, rep) {
+  switch (b.t) {
+    case 'case_est': { const m = correspond(b.s, cases[b.n - 1]); return b.neg ? !m : m; }
+    case 'case_val': { const c = cases[b.n - 1]; return CHIFFRES.includes(c) ? comparer(b.cmp, Number(c), b.v) : false; }
+    case 'pos_egal': return comparer(b.cmp, rep.eq + 1, b.v);
+    case 'resultat': return comparer(b.cmp, rep.res, b.v);
+    case 'resultat_long': return comparer(b.cmp, rep.resLong, b.v);
+    case 'compte': {
+      let n = 0;
+      if (b.w === 'nombres') { n = cases.join('').split(/[^0-9]+/).filter(x => x.length).length; }
+      else cases.forEach(c => { if (b.w === 'chiffres' ? CHIFFRES.includes(c) : b.w === 'pairs' ? correspond('pair', c) : b.w === 'impairs' ? correspond('impair', c) : OPS.includes(c)) n++; });
+      return comparer(b.cmp, n, b.v);
+    }
+    case 'compte_sym': return comparer(b.cmp, cases.filter(c => c === b.s).length, b.v);
+    case 'contient': { const p = cases.includes(b.s); return b.neg ? !p : p; }
+    default: return false;
+  }
+}
+// Évalue toute la question : ET (tous vrais) ou OU (au moins un vrai).
+function evaluerQuestion(q, cases) {
+  const rep = reperes(cases);
+  const r = q.blocs.map(b => evaluerBloc(b, cases, rep));
+  return q.liaison === 'ou' ? r.some(Boolean) : r.every(Boolean);
+}
+// Nettoie une question reçue ou importée : renvoie une copie sûre, ou null si elle est invalide.
+function assainirQuestion(q) {
+  if (!q || !Array.isArray(q.blocs) || q.blocs.length < 1 || q.blocs.length > NB_BLOCS_MAX) return null;
+  const propre = { liaison: q.liaison === 'ou' ? 'ou' : 'et', blocs: [] };
+  for (const b of q.blocs) {
+    const type = b && TYPES_BLOCS[b.t];
+    if (!type) return null;
+    const nb = { t: b.t };
+    for (const ch of type.champs) {
+      const val = b[ch.k];
+      if (ch.t === 'case') { const n = Number(val); if (!Number.isInteger(n) || n < 1 || n > NB_CASES) return null; nb.n = n; }
+      else if (ch.t === 'cmp') { if (!COMPARAISONS.includes(val)) return null; nb.cmp = val; }
+      else if (ch.t === 'num') { const n = Number(val); if (!Number.isInteger(n) || n < ch.min || n > ch.max) return null; nb.v = n; }
+      else { const ok = ch.o.some(x => x[0] === String(val)); if (!ok) return null; if (ch.k === 'neg') nb.neg = String(val) === '1' || val === true; else nb[ch.k] = String(val); }
+    }
+    propre.blocs.push(nb);
+  }
+  return propre;
+}
+
+/* ===== SECTION : IA qui devine ===== */
+// Prépare les possibilités de chaque case (domaines), avec les règles évidentes.
+function domainesDepart() {
+  const doms = Array.from({ length: NB_CASES }, () => TOUS_SYMBOLES.slice());
+  doms[0] = doms[0].filter(s => CHIFFRES.includes(s));
+  doms[NB_CASES - 1] = doms[NB_CASES - 1].filter(s => CHIFFRES.includes(s));
+  return doms;
+}
+// Applique à une case la réponse vraie/fausse d’une question d’une seule case.
+function filtrerDomaine(dom, bloc, verite) {
+  const test = sym => {
+    if (bloc.t === 'case_est') { const m = correspond(bloc.s, sym); return bloc.neg ? !m : m; }
+    if (bloc.t === 'case_val') return CHIFFRES.includes(sym) ? comparer(bloc.cmp, Number(sym), bloc.v) : false;
+    return true;
+  };
+  return dom.filter(sym => test(sym) === verite);
+}
+// Reconstitue les possibilités de l’IA à partir de l’historique des questions répondues.
+function reconstruireIA(hist) {
+  const doms = domainesDepart();
+  const exclues = new Set();
+  let poses = 0;
+  hist.forEach(h => {
+    if (h.type === 'question' && h.oui !== null && h.q && h.q.blocs.length === 1) {
+      const b = h.q.blocs[0];
+      const n = b.n - 1;
+      if (n >= 0 && n < NB_CASES) doms[n] = filtrerDomaine(doms[n], b, h.oui);
+      poses++;
+    } else if (h.type === 'question') poses++;
+    if (h.type === 'tentative' && h.ok === false && h.cases) exclues.add(h.cases.join(''));
+  });
+  return { doms, exclues, poses };
+}
+// Retire un opérateur ou le = déjà fixé ailleurs : propagation simple des cases connues.
+function propager(doms) {
+  let change = true;
+  while (change) {
+    change = false;
+    doms.forEach((d, i) => {
+      if (d.length !== 1) return;
+      const s = d[0];
+      if (CHIFFRES.includes(s)) return;
+      doms.forEach((e, j) => { if (j !== i && e.includes(s)) { doms[j] = e.filter(x => x !== s); change = true; } });
+    });
+  }
+}
+// Énumère les équations vraies compatibles (jusqu’à une limite) ; renvoie null si l’espace est trop grand.
+function candidates(doms, exclues, limiteProduit, maxTrouvees) {
+  let produit = 1;
+  for (const d of doms) { produit *= d.length; if (produit > limiteProduit) return null; }
+  const trouvees = [];
+  const cur = [];
+  const rec = i => {
+    if (trouvees.length >= maxTrouvees) return;
+    if (i === NB_CASES) { const s = cur.join(''); if (!exclues.has(s) && verifierEquation(cur).ok) trouvees.push(cur.slice()); return; }
+    for (const s of doms[i]) {
+      if (s === '=' && cur.includes('=')) continue;
+      if (OPS.includes(s) && cur.includes(s)) continue;
+      cur.push(s); rec(i + 1); cur.pop();
+    }
+  };
+  rec(0);
+  return trouvees;
+}
+// Décide le prochain coup de l’IA : { type:'tentative', cases } ou { type:'question', q }.
+function coupIA(hist) {
+  const etat = reconstruireIA(hist);
+  propager(etat.doms);
+  const cand = candidates(etat.doms, etat.exclues, 60000, 400);
+  if (cand && cand.length > 0 && (cand.length <= 2 || etat.poses >= 45)) {
+    return { type: 'tentative', cases: cand[Math.floor(Math.random() * cand.length)] };
+  }
+  let meilleure = -1, taille = 1;
+  etat.doms.forEach((d, i) => { if (d.length > taille) { taille = d.length; meilleure = i; } });
+  if (meilleure < 0) {
+    if (cand && cand.length) return { type: 'tentative', cases: cand[0] };
+    return { type: 'tentative', cases: genererEquation() };
+  }
+  const d = etat.doms[meilleure];
+  const n = meilleure + 1;
+  const chiffres = d.filter(s => CHIFFRES.includes(s));
+  let bloc;
+  if (chiffres.length > 0 && chiffres.length < d.length) bloc = { t: 'case_est', n, neg: false, s: 'chiffre' };
+  else if (chiffres.length === d.length) bloc = { t: 'case_val', n, cmp: '≤', v: Number(chiffres[Math.floor((chiffres.length - 1) / 2)]) };
+  else bloc = { t: 'case_est', n, neg: false, s: d[0] };
+  return { type: 'question', q: { liaison: 'et', blocs: [bloc] } };
+}
+
+/* ===== INTERFACE, DUO ET DÉMARRAGE ===== */
+/* ===== SECTION : Réglages Supabase (clé publique « anon », faite pour être publique) ===== */
+const SB_URL = 'https://zfqzvwpjxmrlctxsmxch.supabase.co';
+const SB_CLE = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpmcXp2d3BqeG1ybGN0eHNteGNoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA4NDk4ODAsImV4cCI6MjEwNjQyNTg4MH0.JB0hjXOqdSTzTggwttQlWzyeTZQkcdLPUrkC-FNB3pw';
+const CLE_PARTIE = 'eqg_v2_partie';          /* clé de stockage : appli + version du schéma */
+const CLE_INSTALL = 'eqg_v2_installation';
+const DELAI_PROPOSITION_MS = 20000;          /* ms avant de proposer l’installation */
+const JOURS_PLUS_TARD = 3;
+const INTERVALLE_POLL_MS = 2000;             /* ms entre deux lectures du serveur en duo */
+const TAILLE_MAX_IMPORT = 200000;            /* octets */
+const VUES = ['v-accueil', 'v-solo', 'v-duo', 'v-attente', 'v-saisie', 'v-jeu', 'v-fin'];
+const TOUCHES = { '+': '+', '-': '−', '*': '×', 'x': '×', '/': '÷', '^': '^', '=': '=' };
 
 /* ===== SECTION : État ===== */
-let brouillon = Array(NB_CASES).fill('');  /* équation en cours de saisie */
-let caseActive = 0;
-let partie = null;                         /* partie en cours, ou null */
+let G = null;                                /* partie en cours (ou null) */
+let saisie = { cases: Array(NB_CASES).fill(''), actif: 0, but: 'secret' };
+let brouillonQ = { liaison: 'et', blocs: [] };
 let voirNotes = true;
-let actionPassage = null;
-let invitePrompt = null;                   /* événement d’installation Android, gardé en mémoire */
-const memoire = {};                        /* repli si le stockage du navigateur est indisponible */
+let occupe = false;                          /* vrai pendant un envoi au serveur */
+let pollTimer = null;
+let invitePrompt = null;                     /* événement d’installation Android gardé en mémoire */
+const memoire = {};                          /* repli si le stockage du navigateur est indisponible */
+const $ = id => document.getElementById(id);
 
 /* ===== SECTION : Stockage protégé ===== */
 // Lit une valeur JSON ; en cas d’erreur, utilise la copie en mémoire.
 function lire(cle) {
-  try {
-    const v = localStorage.getItem(cle);
-    return v ? JSON.parse(v) : (memoire[cle] ?? null);
-  } catch (e) {
-    return memoire[cle] ?? null;
-  }
+  try { const v = localStorage.getItem(cle); return v ? JSON.parse(v) : (memoire[cle] ?? null); }
+  catch (e) { return memoire[cle] ?? null; }
 }
-// Écrit une valeur JSON ; signale un dépassement de quota à l’élève.
+// Écrit une valeur JSON ; signale un dépassement de quota.
 function ecrire(cle, valeur) {
   memoire[cle] = valeur;
-  try {
-    localStorage.setItem(cle, JSON.stringify(valeur));
-  } catch (e) {
-    if (e && e.name === 'QuotaExceededError') annoncer('Espace de stockage plein : la partie n’est plus sauvegardée.');
-  }
+  try { localStorage.setItem(cle, JSON.stringify(valeur)); }
+  catch (e) { if (e && e.name === 'QuotaExceededError') annoncer('Espace de stockage plein : la partie n’est plus sauvegardée.'); }
 }
+// Sauvegarde la partie courante.
+function sauver() { ecrire(CLE_PARTIE, G); }
 
-/* ===== SECTION : Affichage utilitaire ===== */
-// Affiche un message lisible pour l’élève (lecteurs d’écran compris).
-function annoncer(message) {
-  document.getElementById('annonce').textContent = message;
+/* ===== SECTION : Utilitaires d’affichage ===== */
+// Affiche un message court (lu par les lecteurs d’écran).
+function annoncer(m) { $('annonce').textContent = m || ''; }
+// Montre une seule vue.
+function voir(id) { VUES.forEach(v => { $(v).hidden = (v !== id); }); }
+// Crée une partie vide avec les valeurs de départ.
+function nouvellePartie(o) {
+  return Object.assign({ v: 2, mode: 'solo', role: 'guesser', auto: true, secret: null, hist: [], strikes: 0,
+    notes: { g: [], c: Array.from({ length: NB_CASES }, () => []) }, phase: 'jeu', pret: false, ended: false, fin: null, duo: null, attente: null }, o);
 }
-// Montre une seule vue et cache les autres.
-function afficherVue(id) {
-  ['vue-accueil', 'vue-saisie', 'vue-passage', 'vue-jeu', 'vue-fin'].forEach(v => {
-    document.getElementById(v).hidden = (v !== id);
-  });
-}
-// Affiche l’écran où l’on passe l’appareil à l’autre personne.
-function afficherPassage(titre, texte, suite) {
-  document.getElementById('titre-passage').textContent = titre;
-  document.getElementById('texte-passage').textContent = texte;
-  actionPassage = suite;
-  afficherVue('vue-passage');
-}
-// Dessine une grille de cases ; caché = points d’interrogation, notes sous chaque case.
-function dessinerGrille(conteneur, valeurs, options) {
+// Dessine une grille de 10 cases (numéro au-dessus, notes en dessous).
+function dessinerGrille(conteneur, valeurs, o) {
   conteneur.replaceChildren();
   valeurs.forEach((v, i) => {
-    const cellule = document.createElement('div');
-    cellule.className = 'cellule';
-    const bouton = document.createElement('button');
-    bouton.type = 'button';
-    bouton.className = 'case' + (options.actif === i ? ' actif' : '');
-    const texteCase = options.cacher ? '?' : (v || '·');
-    bouton.textContent = texteCase;
-    bouton.setAttribute('aria-label', 'Case ' + (i + 1) + ' : ' + (options.cacher ? 'cachée' : (v || 'vide')));
-    if (options.onClic) bouton.addEventListener('click', () => options.onClic(i));
-    else bouton.disabled = true;
-    cellule.append(bouton);
-    const notesCase = partie ? partie.notes.cases[i] : [];
-    if (options.notes && voirNotes && notesCase.length) {
-      const indice = document.createElement('div');
-      indice.className = 'indice';
-      indice.textContent = notesCase.join(' · ');
-      cellule.append(indice);
-    }
-    conteneur.append(cellule);
+    const cel = document.createElement('div'); cel.className = 'cellule';
+    const num = document.createElement('span'); num.className = 'num'; num.textContent = String(i + 1);
+    const b = document.createElement('button'); b.type = 'button';
+    const cache = o.cacher;
+    b.className = 'case' + (cache ? ' cache' : (OPS.includes(v) ? ' op' : (v === '=' ? ' egal' : ''))) + (o.actif === i ? ' actif' : '');
+    b.textContent = cache ? '?' : (v || '·');
+    b.setAttribute('aria-label', 'Case ' + (i + 1) + ' : ' + (cache ? 'cachée' : (v || 'vide')));
+    if (o.onClic) b.addEventListener('click', () => o.onClic(i)); else b.disabled = true;
+    cel.append(num, b);
+    const notes = (G && o.notes && voirNotes) ? G.notes.c[i] : [];
+    if (notes.length) { const n = document.createElement('div'); n.className = 'indice'; n.textContent = notes.join(' · '); cel.append(n); }
+    conteneur.append(cel);
   });
 }
 
-/* ===== SECTION : Équation : contrôle et calcul ===== */
-// Découpe les 10 cases en nombres et opérateurs, puis vérifie les règles.
-// Renvoie { jetons, valeur } ou lève une erreur au message clair.
-function analyser(cases) {
-  if (cases.some(c => c === '')) throw new Error('Remplis les 10 cases avant de valider.');
-  const ops = cases.filter(c => OPERATEURS.includes(c));
-  if (ops.length === 0) throw new Error('Il faut au moins un opérateur.');
-  if (new Set(ops).size !== ops.length) throw new Error('Un même opérateur ne peut pas être utilisé deux fois.');
-  const jetons = [];
-  let nombre = '';
-  for (const c of cases) {
-    if (CHIFFRES.includes(c)) { nombre += c; continue; }
-    if (nombre === '') throw new Error('Deux opérateurs se suivent, ou l’équation commence par un opérateur.');
-    jetons.push(nombre, c);
-    nombre = '';
-  }
-  if (nombre === '') throw new Error('L’équation doit finir par un chiffre.');
-  jetons.push(nombre);
-  for (let i = 0; i < jetons.length; i += 2) {
-    if (jetons[i].length > 1 && jetons[i][0] === '0') throw new Error('Un nombre ne commence pas par 0 (sauf 0 seul).');
-    jetons[i] = Number(jetons[i]);
-  }
-  const valeur = calculer(jetons);
-  if (valeur === null) throw new Error('Cette équation n’a pas de résultat valide (division par zéro ou nombre trop grand).');
-  return { jetons, valeur };
+/* ===== SECTION : Affichage principal selon la phase ===== */
+// Choisit et dessine l’écran correspondant à la partie.
+function render() {
+  if (!G) { voir('v-accueil'); return; }
+  if (G.phase === 'attente') { rendreAttente(); voir('v-attente'); }
+  else if (G.phase === 'saisie') { voir('v-saisie'); dessinerSaisie(); }
+  else if (G.phase === 'fin') { rendreFin(); voir('v-fin'); }
+  else { rendreJeu(); voir('v-jeu'); }
 }
-// Calcule la valeur en respectant les priorités : puissance, × ÷, puis + −.
-function calculer(jetons) {
-  const v = [...jetons];
-  if (!reduire(v, ['^'], (a, b) => Math.pow(a, b))) return null;
-  if (!reduire(v, ['×', '÷'], (a, b, op) => (op === '÷' ? (b === 0 ? null : a / b) : a * b))) return null;
-  if (!reduire(v, ['+', '−'], (a, b, op) => (op === '+' ? a + b : a - b))) return null;
-  const r = v[0];
-  return (v.length === 1 && Number.isFinite(r)) ? Math.round(r * 1e9) / 1e9 : null;
+// Écran d’attente (code à donner, adversaire absent…).
+function rendreAttente() {
+  const a = G.attente || {};
+  $('attente-titre').textContent = a.titre || 'Patience…';
+  $('attente-texte').textContent = a.texte || '';
+  $('attente-code').hidden = !a.code;
+  $('attente-code').textContent = a.code || '';
 }
-// Remplace chaque opération du groupe demandé par son résultat, de gauche à droite.
-function reduire(v, groupe, f) {
-  let i = 1;
-  while (i < v.length) {
-    if (groupe.includes(v[i])) {
-      const r = f(v[i - 1], v[i + 1], v[i]);
-      if (r === null || !Number.isFinite(r)) return false;
-      v.splice(i - 1, 3, r);
-    } else {
-      i += 2;
-    }
-  }
-  return true;
-}
+// Dernier échange de l’historique, et dit s’il attend une réponse.
+function dernier() { const l = G.hist[G.hist.length - 1]; return l || null; }
+function enAttente(l) { return !!l && (l.type === 'question' ? l.oui === null : l.ok === null); }
+// La personne qui répond écrit-elle à la main ? (sinon l’appli répond seule)
+function reponseManuelle() { return G.role === 'holder' && !(G.mode === 'duo' && G.auto); }
+// Les questions se posent-elles en blocs ? (solo et duo automatique)
+function questionsEnBlocs() { return G.mode === 'solo' || G.auto; }
 
-/* ===== SECTION : Saisie de l’équation ===== */
-// Ouvre l’écran de saisie avec une grille vide.
-function ouvrirSaisie() {
-  brouillon = Array(NB_CASES).fill('');
-  caseActive = 0;
-  afficherVue('vue-saisie');
-  rendreSaisie();
-  annoncer('');
-}
-// Redessine la grille de saisie.
-function rendreSaisie() {
-  dessinerGrille(document.getElementById('grille-saisie'), brouillon, {
-    cacher: false, actif: caseActive, notes: false,
-    onClic: i => { caseActive = i; rendreSaisie(); }
-  });
-}
-// Écrit un chiffre ou un symbole dans la case active, puis passe à la suivante.
-function placer(c) {
-  if (OPERATEURS.includes(c) && brouillon.includes(c) && brouillon[caseActive] !== c) {
-    annoncer('Ce symbole est déjà utilisé dans l’équation.');
-    return;
-  }
-  brouillon[caseActive] = c;
-  caseActive = Math.min(caseActive + 1, NB_CASES - 1);
-  annoncer('');
-  rendreSaisie();
-}
-// Efface la case active, ou la case précédente si la case active est vide.
-function effacerCase() {
-  if (brouillon[caseActive] === '' && caseActive > 0) caseActive--;
-  brouillon[caseActive] = '';
-  rendreSaisie();
-}
-// Valide la grille : si elle respecte les règles, la partie commence.
-function validerGrille() {
-  try {
-    analyser(brouillon);
-  } catch (e) {
-    annoncer(e.message);
-    return;
-  }
-  partie = {
-    secret: brouillon.slice(),
-    notes: { globales: [], cases: Array.from({ length: NB_CASES }, () => []) },
-    historique: [],
-    tour: 'devine',
-    mode: 'question',
-    enCours: true
-  };
-  ecrire(CLE_PARTIE, partie);
-  afficherPassage('Passe l’appareil', 'Passe l’appareil à la personne qui va deviner. L’équation reste cachée.', rendreJeu);
-}
-
-/* ===== SECTION : Partie ===== */
-// Affiche la vue de jeu selon le tour : devine ou répond.
+// Dessine l’écran de jeu complet.
 function rendreJeu() {
-  afficherVue('vue-jeu');
-  const devine = partie.tour === 'devine';
-  document.getElementById('zone-devine').hidden = !devine;
-  document.getElementById('zone-repond').hidden = devine;
-  document.getElementById('btn-voir-notes').setAttribute('aria-pressed', String(voirNotes));
-  document.getElementById('btn-voir-notes').textContent = voirNotes ? '👁 Masquer les notes' : '👁 Voir les notes';
-  dessinerGrille(document.getElementById('grille-jeu'), partie.secret, { cacher: devine, notes: true });
-  if (!devine) rendreReponse();
+  const holder = G.role === 'holder';
+  const l = dernier(), att = enAttente(l);
+  dessinerGrille($('grille-jeu'), holder ? G.secret : Array(NB_CASES).fill('?'), { cacher: !holder, notes: true });
+  $('btn-voir-notes').setAttribute('aria-pressed', String(voirNotes));
+  $('btn-voir-notes').textContent = voirNotes ? '👁 Masquer les notes' : '👁 Voir les notes';
+  $('erreurs').hidden = !holder;
+  $('erreurs').textContent = 'Mauvaises indications : ' + G.strikes + ' sur ' + MAX_ERREURS + ' (à ' + MAX_ERREURS + ', tu perds).';
+  const peutJouer = !holder && G.pret && !att && !occupe;
+  const doitRepondre = holder && att && reponseManuelle() && !occupe;
+  $('zone-blocs').hidden = !(peutJouer && questionsEnBlocs());
+  $('zone-voix').hidden = !(peutJouer && !questionsEnBlocs());
+  $('zone-tenter').hidden = !peutJouer;
+  if (!peutJouer) $('zone-tenter-voix').hidden = true;
+  $('zone-repondre').hidden = !doitRepondre;
+  if (doitRepondre) {
+    $('texte-repondre').textContent = (l.type === 'question' ? 'Question : ' : 'Proposition : ') + l.text;
+    $('btn-oui').textContent = l.type === 'question' ? '✓ Oui' : '✓ Valider (c’est ça)';
+    $('btn-non').textContent = l.type === 'question' ? '✗ Non' : '✗ Refuser';
+  }
+  let etat;
+  if (!holder) etat = !G.pret ? 'En attente de l’équation…' : (att ? 'En attente de la réponse…' : 'À toi : pose une question ou tente une réponse.');
+  else if (doitRepondre) etat = 'Réponds avec vérité : 2 mauvaises indications font perdre.';
+  else etat = G.mode === 'solo' ? 'L’IA réfléchit…' : (G.auto ? 'Les réponses sont automatiques. Ton adversaire joue.' : 'En attente de ton adversaire…');
+  $('etat-jeu').textContent = etat;
   rendreHistorique();
   rendreNotesGlobales();
+  rendreBlocs();
 }
-// Remplit la zone de réponse : la question ou la proposition à valider.
-function rendreReponse() {
-  const dernier = partie.historique[partie.historique.length - 1];
-  const tentative = partie.mode === 'tentative';
-  document.getElementById('texte-a-repondre').textContent = (tentative ? 'Proposition : ' : 'Question : ') + dernier.texte;
-  document.getElementById('btn-valider').textContent = tentative ? '✓ Valider (bonne réponse)' : '✓ Valider (oui)';
-  document.getElementById('btn-refuser').textContent = tentative ? '✗ Refuser (fausse réponse)' : '✗ Refuser (non)';
-  document.getElementById('legende-reponse').textContent = 'Cette partie est visible par la personne qui a l’équation. Passe l’appareil à l’autre avant de jouer.';
-}
-// Liste les questions et réponses, avec le résultat écrit en toutes lettres.
+// Liste les échanges avec le résultat écrit en toutes lettres.
 function rendreHistorique() {
-  const liste = document.getElementById('liste-historique');
-  liste.replaceChildren();
-  partie.historique.forEach(h => {
+  const ul = $('liste-historique'); ul.replaceChildren();
+  G.hist.forEach(h => {
     const li = document.createElement('li');
-    const type = h.type === 'tentative' ? 'Proposition' : 'Question';
-    li.textContent = type + ' : ' + h.texte + ' — ';
+    const qui = h.ia ? 'IA · ' : '';
+    li.textContent = qui + (h.type === 'question' ? 'Question : ' : 'Tentative : ') + h.text + ' — ';
     const r = document.createElement('span');
-    const libelles = { oui: '✓ oui', non: '✗ non', gagne: '★ trouvée', faux: '✗ fausse' };
-    r.textContent = h.reponse ? libelles[h.reponse] : 'en attente';
-    r.className = (h.reponse === 'oui' || h.reponse === 'gagne') ? 'reponse-oui' : 'reponse-non';
-    li.append(r);
-    liste.append(li);
+    const rep = h.type === 'question' ? h.oui : h.ok;
+    r.textContent = rep === null ? 'en attente' : (rep ? '✓ oui' : '✗ non');
+    r.className = rep === true ? 'oui' : (rep === false ? 'non' : '');
+    li.append(r); ul.append(li);
   });
 }
-// Liste les notes qui ne concernent aucune case précise.
+// Liste les notes générales.
 function rendreNotesGlobales() {
-  const liste = document.getElementById('liste-notes-globales');
-  liste.replaceChildren();
-  partie.notes.globales.forEach(n => {
-    const li = document.createElement('li');
-    li.textContent = n;
-    liste.append(li);
-  });
+  const ul = $('liste-notes-globales'); ul.replaceChildren();
+  G.notes.g.forEach(n => { const li = document.createElement('li'); li.textContent = n; ul.append(li); });
 }
-// Envoie une question écrite ou dictée : la personne qui a l’équation doit répondre.
-function envoyerQuestion(evt) {
-  evt.preventDefault();
-  const champ = document.getElementById('champ-question');
-  const texte = champ.value.trim();
-  if (!texte) { annoncer('Écris ta question avant de l’envoyer.'); return; }
-  partie.historique.push({ type: 'question', texte, reponse: null });
-  partie.tour = 'repond';
-  partie.mode = 'question';
-  ecrire(CLE_PARTIE, partie);
-  champ.value = '';
-  afficherPassage('Passe l’appareil', 'Passe l’appareil à la personne qui a l’équation. Elle va entendre la question.', () => {
-    rendreJeu();
-    lireAHaute(texte);
-  });
+// Écran de fin : message selon le rôle, équation révélée.
+function rendreFin() {
+  const f = G.fin || {}; const holder = G.role === 'holder';
+  let titre = 'Partie terminée', texte = '';
+  if (f.type === 'trouve') {
+    titre = holder ? 'Ton équation a été trouvée' : 'Bravo, tu as trouvé l’équation !';
+    texte = G.mode === 'solo' && holder ? 'L’IA a trouvé en ' + G.hist.length + ' coups.' : (holder ? 'Ton adversaire a trouvé la bonne équation.' : 'Tu as posé ' + G.hist.filter(h => h.type === 'question').length + ' question(s).');
+  } else if (f.type === 'strikes') {
+    titre = holder ? 'Perdu : 2 mauvaises indications' : 'Tu gagnes !';
+    texte = holder ? 'Tu as donné deux réponses fausses.' : 'Ton adversaire s’est trompé deux fois.';
+  } else texte = 'La partie s’est arrêtée.';
+  $('titre-fin').textContent = titre;
+  const sec = f.secret && verifierEquation(f.secret).ok ? f.secret : null;
+  $('texte-fin').textContent = texte + (sec ? ' L’équation était : ' + sec.join(' ') + '.' : '');
+  dessinerGrille($('grille-fin'), sec || Array(NB_CASES).fill('?'), { cacher: !sec, notes: false });
 }
-// Envoie une tentative de réponse : la personne qui a l’équation valide ou refuse.
-function envoyerTentative() {
-  const champ = document.getElementById('champ-tentative');
-  const texte = champ.value.trim();
-  if (!texte) { annoncer('Dis ou écris ta réponse avant de l’envoyer.'); return; }
-  partie.historique.push({ type: 'tentative', texte, reponse: null });
-  partie.tour = 'repond';
-  partie.mode = 'tentative';
-  ecrire(CLE_PARTIE, partie);
-  champ.value = '';
-  document.getElementById('zone-tentative').hidden = true;
-  afficherPassage('Passe l’appareil', 'Passe l’appareil à la personne qui a l’équation pour qu’elle valide ou refuse.', () => {
-    rendreJeu();
-    lireAHaute('Proposition : ' + texte);
-  });
-}
-// Enregistre la réponse de la personne qui a l’équation et passe la main.
-function repondre(valide) {
-  const dernier = partie.historique[partie.historique.length - 1];
-  const tentative = partie.mode === 'tentative';
-  if (tentative && valide) {
-    dernier.reponse = 'gagne';
-    partie.enCours = false;
-    ecrire(CLE_PARTIE, partie);
-    afficherFin(true);
-    return;
-  }
-  dernier.reponse = tentative ? 'faux' : (valide ? 'oui' : 'non');
-  partie.tour = 'devine';
-  ecrire(CLE_PARTIE, partie);
-  afficherPassage('Passe l’appareil', 'Passe l’appareil à la personne qui devine.', rendreJeu);
-}
-// Affiche l’écran de fin, avec l’équation révélée et son résultat.
-function afficherFin(gagnee) {
-  document.getElementById('titre-fin').textContent = gagnee ? 'Bravo, l’équation est trouvée !' : 'Partie terminée';
-  let resultat = '';
-  try { resultat = ' Résultat : ' + analyser(partie.secret).valeur + '.'; } catch (e) { resultat = ''; }
-  document.getElementById('texte-fin').textContent = 'L’équation était : ' + partie.secret.join(' ') + '.' + resultat;
-  dessinerGrille(document.getElementById('grille-fin'), partie.secret, { cacher: false, notes: true });
-  afficherVue('vue-fin');
-  annoncer(gagnee ? 'Bravo, l’équation est trouvée !' : 'Partie terminée.');
+// Termine la partie, arrête le serveur et affiche la fin.
+function finir(type, secret) {
+  if (!G || G.ended) return;
+  G.ended = true; G.phase = 'fin';
+  G.fin = { type, secret: (Array.isArray(secret) && verifierEquation(secret).ok) ? secret : G.secret };
+  arreterPoll();
+  if (G.duo) rpc('eg_close', { p_code: G.duo.code, p_token: G.duo.token }).catch(() => {});
+  sauver(); render();
 }
 
-/* ===== SECTION : Voix ===== */
-const ReconnaissanceVocale = window.SpeechRecognition || window.webkitSpeechRecognition;
-// Lit un texte à voix haute, en français, si le navigateur le permet.
-function lireAHaute(texte) {
-  if (!('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(texte);
-  u.lang = 'fr-FR';
-  speechSynthesis.speak(u);
+/* ===== SECTION : Saisie de l’équation (pose ou tentative) ===== */
+// Ouvre la grille de saisie vide pour poser (secret) ou tenter (tentative).
+function ouvrirSaisie(but) {
+  saisie = { cases: Array(NB_CASES).fill(''), actif: 0, but };
+  $('saisie-titre').textContent = but === 'secret' ? 'Pose l’équation' : 'Tente une équation';
+  voir('v-saisie'); dessinerSaisie(); annoncer('');
 }
-// Dicte une phrase dans le champ indiqué ; sans reconnaissance, l’élève écrit.
+// Redessine la grille de saisie.
+function dessinerSaisie() {
+  dessinerGrille($('grille-saisie'), saisie.cases, { cacher: false, actif: saisie.actif, notes: false, onClic: i => { saisie.actif = i; dessinerSaisie(); } });
+}
+// Place un chiffre ou un symbole dans la case active (opérateurs et = non répétables).
+function placer(c) {
+  if ((OPS.includes(c) || c === '=') && saisie.cases.includes(c) && saisie.cases[saisie.actif] !== c) { annoncer('Le symbole ' + c + ' est déjà utilisé.'); return; }
+  saisie.cases[saisie.actif] = c; saisie.actif = Math.min(saisie.actif + 1, NB_CASES - 1); annoncer(''); dessinerSaisie();
+}
+// Efface la case active (ou la précédente si elle est vide).
+function effacerCase() {
+  if (saisie.cases[saisie.actif] === '' && saisie.actif > 0) saisie.actif--;
+  saisie.cases[saisie.actif] = ''; dessinerSaisie();
+}
+// Valide la saisie : l’équation doit être vraie et respecter toutes les règles.
+async function validerSaisie() {
+  const v = verifierEquation(saisie.cases);
+  if (!v.ok) { annoncer(v.msg); return; }
+  const cases = saisie.cases.slice();
+  if (saisie.but === 'tentative') { await tenter(cases); return; }
+  G.secret = cases;
+  if (G.mode === 'solo') { G.phase = 'jeu'; G.pret = true; sauver(); render(); aiTour(); return; }
+  await securise(async () => {
+    occupe = true;
+    if (await envoyer('ready', {})) { G.pret = true; G.phase = 'jeu'; }
+    occupe = false; sauver(); render();
+  });
+}
+
+/* ===== SECTION : Constructeur de blocs ===== */
+// Remplit la liste des types de blocs et dessine les champs du premier.
+function initialiserBlocs() {
+  const s = $('choix-type');
+  Object.keys(TYPES_BLOCS).forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = TYPES_BLOCS[k].lib; s.append(o); });
+  s.addEventListener('change', dessinerChamps); dessinerChamps();
+}
+// Dessine les champs du type de bloc choisi.
+function dessinerChamps() {
+  const zone = $('champs-bloc'); zone.replaceChildren();
+  const type = TYPES_BLOCS[$('choix-type').value];
+  type.champs.forEach(ch => {
+    const wrap = document.createElement('div');
+    const lab = document.createElement('label'); lab.textContent = ({ n: 'Case', neg: 'Choix', s: 'Symbole', cmp: 'Comparaison', v: 'Valeur', w: 'Quoi' })[ch.k];
+    lab.setAttribute('for', 'ch-' + ch.k);
+    let el;
+    if (ch.t === 'num') { el = document.createElement('input'); el.type = 'number'; el.inputMode = 'numeric'; el.min = ch.min; el.max = ch.max; el.value = String(ch.min); el.autocomplete = 'off'; }
+    else {
+      el = document.createElement('select');
+      const opts = ch.t === 'case' ? CASES_OPTIONS : (ch.t === 'cmp' ? COMPARAISONS.map(c => [c, c + ' ' + ({ '=': 'égal', '≠': 'différent', '<': 'inférieur', '≤': 'inf. ou égal', '>': 'supérieur', '≥': 'sup. ou égal' })[c]]) : ch.o);
+      opts.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; el.append(o); });
+    }
+    el.id = 'ch-' + ch.k; wrap.append(lab, el); zone.append(wrap);
+  });
+}
+// Ajoute le bloc décrit par les champs à la question en cours.
+function ajouterBloc() {
+  if (brouillonQ.blocs.length >= NB_BLOCS_MAX) { annoncer('Cinq blocs au maximum.'); return; }
+  const t = $('choix-type').value; const b = { t };
+  TYPES_BLOCS[t].champs.forEach(ch => { b[ch.k] = $('ch-' + ch.k).value; });
+  const propre = assainirQuestion({ liaison: 'et', blocs: [b] });
+  if (!propre) { annoncer('Valeur invalide pour ce bloc.'); return; }
+  brouillonQ.blocs.push(propre.blocs[0]); annoncer(''); rendreBlocs();
+}
+// Dessine les blocs de la question en cours (couleur selon le type) et sa phrase.
+function rendreBlocs() {
+  const zone = $('blocs-question'); zone.replaceChildren();
+  brouillonQ.blocs.forEach((b, i) => {
+    const d = document.createElement('span'); d.className = 'bloc t-' + b.t; d.textContent = decrireBloc(b) + ' ';
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Retirer ce bloc');
+    x.addEventListener('click', () => { brouillonQ.blocs.splice(i, 1); rendreBlocs(); });
+    d.append(x); zone.append(d);
+  });
+  brouillonQ.liaison = $('choix-liaison').value;
+  $('phrase-question').textContent = brouillonQ.blocs.length ? decrireQuestion(brouillonQ) : 'Ajoute au moins un bloc.';
+}
+
+/* ===== SECTION : Coups de la personne qui devine ===== */
+// Pose la question construite en blocs (solo : réponse immédiate ; duo : envoi).
+async function poserQuestionBlocs() {
+  if (!G || occupe) return;
+  const q = assainirQuestion({ liaison: $('choix-liaison').value, blocs: brouillonQ.blocs });
+  if (!q) { annoncer('Ajoute au moins un bloc valide.'); return; }
+  const h = { type: 'question', q, text: decrireQuestion(q), oui: null };
+  brouillonQ = { liaison: 'et', blocs: [] };
+  if (G.mode === 'solo') { h.oui = evaluerQuestion(q, G.secret); G.hist.push(h); sauver(); render(); return; }
+  G.hist.push(h);
+  await securise(async () => { occupe = true; const ok = await envoyer('question', { q }); occupe = false; if (!ok) G.hist.pop(); sauver(); render(); });
+}
+// Pose la question dite ou écrite (duo vocal).
+async function poserQuestionVoix() {
+  if (!G || occupe) return;
+  const t = $('champ-question').value.trim().slice(0, 200);
+  if (!t) { annoncer('Écris ou dicte ta question.'); return; }
+  $('champ-question').value = '';
+  G.hist.push({ type: 'question', text: t, oui: null });
+  await securise(async () => { occupe = true; const ok = await envoyer('question', { t }); occupe = false; if (!ok) G.hist.pop(); sauver(); render(); });
+}
+// Ouvre la tentative : grille (solo, auto) ou phrase dictée (vocal).
+function ouvrirTentative() {
+  if (questionsEnBlocs()) ouvrirSaisie('tentative');
+  else { $('zone-tenter-voix').hidden = false; $('champ-tentative').focus(); }
+}
+// Envoie une tentative donnée en 10 cases (solo : jugée tout de suite).
+async function tenter(cases) {
+  if (G.mode === 'solo') {
+    const ok = cases.join('') === G.secret.join('');
+    G.hist.push({ type: 'tentative', cases, text: cases.join(' '), ok });
+    if (ok) { finir('trouve'); return; }
+    G.phase = 'jeu'; sauver(); render(); return;
+  }
+  G.hist.push({ type: 'tentative', cases, text: cases.join(' '), ok: null });
+  G.phase = 'jeu';
+  await securise(async () => { occupe = true; const ok = await envoyer('attempt', { cases }); occupe = false; if (!ok) G.hist.pop(); sauver(); render(); });
+}
+// Envoie une tentative dite (duo vocal), avec la lecture automatique en 10 cases si possible.
+async function tenterVoix() {
+  if (!G || occupe) return;
+  const t = $('champ-tentative').value.trim().slice(0, 200);
+  if (!t) { annoncer('Dis ou écris ta réponse.'); return; }
+  $('champ-tentative').value = ''; $('zone-tenter-voix').hidden = true;
+  G.hist.push({ type: 'tentative', text: t, ok: null });
+  await securise(async () => { occupe = true; const ok = await envoyer('attempt', { t, cases: lireDictee(t) }); occupe = false; if (!ok) G.hist.pop(); sauver(); render(); });
+}
+
+/* ===== SECTION : Réponses de la personne qui détient l’équation ===== */
+// Répond Oui/Non à la dernière question, ou valide/refuse la tentative ; vérifie que c’est vrai.
+async function repondre(claim) {
+  const l = dernier(); if (!l || !enAttente(l) || occupe) return;
+  let verite = claim, verifiable = false;
+  if (l.type === 'question') {
+    if (l.q) { verite = evaluerQuestion(l.q, G.secret); verifiable = true; }
+  } else if (Array.isArray(l.cases) && l.cases.length === NB_CASES) {
+    verite = verifierEquation(l.cases).ok && l.cases.join('') === G.secret.join(''); verifiable = true;
+  }
+  if (verifiable && claim !== verite) {
+    G.strikes++;
+    annoncer('Mauvaise indication ! La bonne réponse était « ' + (verite ? 'oui' : 'non') + ' ». Erreur ' + G.strikes + ' sur ' + MAX_ERREURS + '.');
+  } else annoncer('');
+  if (l.type === 'question') l.oui = verite; else l.ok = verite;
+  const perdu = G.strikes >= MAX_ERREURS;
+  const fin = (l.type === 'tentative' && verite) ? 'trouve' : (perdu ? 'strikes' : null);
+  if (G.mode === 'solo') {
+    sauver();
+    if (fin) finir(fin); else { render(); aiTour(); }
+    return;
+  }
+  await securise(async () => {
+    occupe = true;
+    const payload = l.type === 'question' ? { oui: verite } : { ok: verite };
+    if (fin) { payload.fin = fin; payload.secret = G.secret; }
+    await envoyer(l.type === 'question' ? 'answer' : 'verdict', payload);
+    occupe = false;
+    if (fin) finir(fin); else { sauver(); render(); }
+  });
+}
+
+/* ===== SECTION : IA qui devine (solo, tu détiens l’équation) ===== */
+// Fait jouer l’IA après un petit délai : elle pose une question ou tente une réponse.
+function aiTour() {
+  if (!G || G.ended || G.mode !== 'solo' || G.role !== 'holder') return;
+  render();
+  setTimeout(() => {
+    if (!G || G.ended || enAttente(dernier())) return;
+    const c = coupIA(G.hist);
+    if (c.type === 'question') G.hist.push({ type: 'question', q: c.q, text: decrireQuestion(c.q), oui: null, ia: true });
+    else G.hist.push({ type: 'tentative', cases: c.cases, text: c.cases.join(' '), ok: null, ia: true });
+    sauver(); render();
+  }, 700);
+}
+
+/* ===== SECTION : Duo avec Supabase ===== */
+// Appelle une fonction du serveur (délai maximal de 8 s).
+async function rpc(fn, args) {
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', signal: ctrl.signal,
+      headers: { apikey: SB_CLE, Authorization: 'Bearer ' + SB_CLE, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+    if (!r.ok) throw new Error('réseau');
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+// Exécute une action réseau et affiche un message clair en cas de problème.
+async function securise(f) {
+  try { await f(); } catch (e) { occupe = false; annoncer('Problème de connexion, réessaie.'); render(); }
+}
+// Envoie un coup au serveur ; renvoie vrai si accepté.
+async function envoyer(kind, payload) {
+  const r = await rpc('eg_send', { p_code: G.duo.code, p_token: G.duo.token, p_kind: kind, p_payload: payload || {} });
+  if (!r || !r.ok) { annoncer((r && r.err) || 'Envoi refusé.'); return false; }
+  return true;
+}
+// Crée une partie duo et affiche le code à donner.
+async function duoCreer() {
+  const holder = $('duo-role').value === 'holder', auto = $('duo-mode').value === 'auto';
+  await securise(async () => {
+    const r = await rpc('eg_create_room', { p_auto: auto });
+    G = nouvellePartie({ mode: 'duo', role: holder ? 'holder' : 'guesser', auto, phase: 'attente',
+      duo: { code: r.code, token: r.token, after: 0, side: 'host' },
+      attente: { type: 'adversaire', titre: 'Donne ce code à ton adversaire', code: r.code, texte: 'La partie commence dès qu’il (elle) rejoint.' } });
+    await envoyer('note', { cfg: { holderHost: holder } });
+    sauver(); render(); demarrerPoll();
+  });
+}
+// Rejoint une partie duo avec le code à 6 chiffres.
+async function duoRejoindre() {
+  const code = $('duo-code').value.trim();
+  if (!/^[0-9]{6}$/.test(code)) { annoncer('Le code a 6 chiffres.'); return; }
+  await securise(async () => {
+    const c = await rpc('eg_check', { p_code: code });
+    if (!c || !c.ok) { annoncer('Code inconnu.'); return; }
+    if (!c.free) { annoncer('Cette partie est déjà complète ou terminée.'); return; }
+    const j = await rpc('eg_join', { p_code: code });
+    if (!j || !j.ok) { annoncer((j && j.err) || 'Impossible de rejoindre.'); return; }
+    G = nouvellePartie({ mode: 'duo', role: null, auto: !!j.auto, phase: 'attente', duo: { code, token: j.token, after: 0, side: 'guest' },
+      attente: { type: 'cfg', titre: 'Connexion…', texte: 'Lecture de la partie.' } });
+    traiterPoll(await rpc('eg_poll', { p_code: code, p_token: j.token, p_after: 0 }));
+    if (!G.role) { annoncer('Partie invalide.'); G = null; ecrire(CLE_PARTIE, null); render(); return; }
+    sauver(); render(); demarrerPoll();
+  });
+}
+// Lance la lecture régulière du serveur.
+function demarrerPoll() {
+  arreterPoll();
+  const tic = async () => {
+    if (!G || !G.duo || G.ended) return;
+    try { traiterPoll(await rpc('eg_poll', { p_code: G.duo.code, p_token: G.duo.token, p_after: G.duo.after })); }
+    catch (e) { annoncer('Connexion perdue, nouvel essai…'); }
+    if (G && G.duo && !G.ended) pollTimer = setTimeout(tic, INTERVALLE_POLL_MS);
+  };
+  pollTimer = setTimeout(tic, 500);
+}
+function arreterPoll() { if (pollTimer) clearTimeout(pollTimer); pollTimer = null; }
+// Traite la réponse du serveur : nouveaux coups, arrivée de l’adversaire, fin.
+function traiterPoll(r) {
+  if (!G || !G.duo) return;
+  if (!r || !r.ok) { finir('abandon'); return; }
+  G.duo.side = r.role;
+  (r.moves || []).slice().sort((a, b) => a.seq - b.seq).forEach(m => {
+    if (m.seq <= G.duo.after) return;
+    G.duo.after = m.seq;
+    if (m.author !== r.role && !G.ended) traiterCoup(m);
+  });
+  if (G.ended) return;
+  if (G.phase === 'attente' && G.attente && G.attente.type === 'adversaire' && r.guest) {
+    if (G.role === 'holder') entrerSaisieSecret();
+    else G.attente = { type: 'ready', titre: 'L’adversaire pose l’équation', texte: 'Patiente, tu joueras ensuite.' };
+  }
+  if (r.status === 'ended' && !G.ended) { finir('abandon'); return; }
+  sauver(); render();
+}
+// Passe à la saisie de l’équation secrète (duo, côté détenteur).
+function entrerSaisieSecret() { G.phase = 'saisie'; ouvrirSaisie('secret'); }
+// Traite un coup de l’adversaire.
+function traiterCoup(m) {
+  const p = m.payload || {};
+  if (m.kind === 'note' && p.cfg && G.role === null) {
+    G.role = p.cfg.holderHost ? 'guesser' : 'holder';
+    if (G.role === 'holder') entrerSaisieSecret();
+    else G.attente = { type: 'ready', titre: 'L’adversaire pose l’équation', texte: 'Patiente, tu joueras ensuite.' };
+  } else if (m.kind === 'ready' && G.role === 'guesser') { G.pret = true; G.phase = 'jeu'; annoncer('L’équation est posée. À toi !'); }
+  else if (m.kind === 'question' && G.role === 'holder' && G.pret) recevoirQuestion(p);
+  else if (m.kind === 'attempt' && G.role === 'holder' && G.pret) recevoirTentative(p);
+  else if (m.kind === 'answer' && G.role === 'guesser') { const l = dernier(); if (l && l.type === 'question' && l.oui === null && typeof p.oui === 'boolean') l.oui = p.oui; }
+  else if (m.kind === 'verdict' && G.role === 'guesser') {
+    const l = dernier();
+    if (l && l.type === 'tentative' && l.ok === null && typeof p.ok === 'boolean') l.ok = p.ok;
+    if (p.fin === 'trouve' || p.fin === 'strikes') finir(p.fin, p.secret);
+  }
+}
+// Reçoit une question : réponse automatique ou lecture à voix haute.
+function recevoirQuestion(p) {
+  if (G.auto) {
+    const q = assainirQuestion(p.q); if (!q) return;
+    const oui = evaluerQuestion(q, G.secret);
+    G.hist.push({ type: 'question', q, text: decrireQuestion(q), oui, ia: false });
+    envoyer('answer', { oui }).catch(() => annoncer('Problème de connexion, réessaie.'));
+  } else {
+    const t = String(p.t || '').slice(0, 200);
+    G.hist.push({ type: 'question', text: t, oui: null, ia: false }); lireAHaute(t);
+  }
+}
+// Reçoit une tentative : vérifiée seule (auto) ou proposée à la validation (vocal).
+function recevoirTentative(p) {
+  const cases = Array.isArray(p.cases) && p.cases.length === NB_CASES && p.cases.every(c => TOUS_SYMBOLES.includes(c)) ? p.cases : null;
+  if (G.auto) {
+    if (!cases) return;
+    const ok = verifierEquation(cases).ok && cases.join('') === G.secret.join('');
+    G.hist.push({ type: 'tentative', cases, text: cases.join(' '), ok, ia: false });
+    const payload = { ok }; if (ok) { payload.fin = 'trouve'; payload.secret = G.secret; }
+    envoyer('verdict', payload).then(() => { if (ok) finir('trouve'); }).catch(() => annoncer('Problème de connexion, réessaie.'));
+  } else {
+    const t = String(p.t || '').slice(0, 200);
+    G.hist.push({ type: 'tentative', text: t, cases: cases || lireDictee(t), ok: null, ia: false }); lireAHaute('Proposition : ' + t);
+  }
+}
+// Quitte la partie (avec confirmation si elle est en cours).
+function quitter() {
+  if (G && !G.ended && !confirm('Quitter la partie en cours ?')) return;
+  if (G && G.duo && !G.ended) rpc('eg_close', { p_code: G.duo.code, p_token: G.duo.token }).catch(() => {});
+  arreterPoll(); G = null; ecrire(CLE_PARTIE, null); annoncer(''); render();
+}
+
+/* ===== SECTION : Voix (option du duo vocal) ===== */
+const ReconnaissanceVocale = window.SpeechRecognition || window.webkitSpeechRecognition;
+// Lit un texte à voix haute en français.
+function lireAHaute(t) {
+  if (!('speechSynthesis' in window)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; speechSynthesis.speak(u); } catch (e) { /* voix indisponible */ }
+}
+// Dicte une phrase dans un champ ; sans reconnaissance, l’utilisateur(trice) écrit.
 function dicter(champ) {
-  if (!ReconnaissanceVocale) { annoncer('La dictée vocale n’est pas disponible ici : écris ta phrase.'); return; }
-  const r = new ReconnaissanceVocale();
-  r.lang = 'fr-FR';
-  r.interimResults = false;
+  if (!ReconnaissanceVocale) { annoncer('La dictée n’est pas disponible ici : écris ta phrase.'); return; }
+  const r = new ReconnaissanceVocale(); r.lang = 'fr-FR'; r.interimResults = false;
   r.onresult = e => { champ.value = e.results[0][0].transcript; };
-  r.onerror = () => annoncer('Je n’ai pas entendu. Réessaie ou écris ta phrase.');
-  annoncer('Je t’écoute…');
-  r.start();
+  r.onerror = () => annoncer('Je n’ai pas entendu. Réessaie ou écris.');
+  annoncer('Je t’écoute…'); r.start();
 }
 
 /* ===== SECTION : Notes ===== */
-// Ouvre la fenêtre d’ajout de note, avec le choix de la case ou du global.
+// Ouvre la fenêtre d’ajout de note (une case précise ou une note générale).
 function ouvrirNote() {
-  const select = document.getElementById('choix-portee');
-  select.replaceChildren();
-  const options = [['globale', 'Note générale']];
-  for (let i = 0; i < NB_CASES; i++) options.push([String(i), 'Case ' + (i + 1)]);
-  options.forEach(([val, txt]) => {
-    const o = document.createElement('option');
-    o.value = val;
-    o.textContent = txt;
-    select.append(o);
-  });
-  document.getElementById('champ-note').value = '';
-  document.getElementById('dlg-note').showModal();
+  const s = $('choix-portee'); s.replaceChildren();
+  [['g', 'Note générale']].concat(CASES_OPTIONS).forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; s.append(o); });
+  $('champ-note').value = ''; $('dlg-note').showModal();
 }
-// Ajoute la note à la case choisie ou aux notes générales.
+// Enregistre la note.
 function enregistrerNote() {
-  const texte = document.getElementById('champ-note').value.trim();
-  if (!texte) return;
-  const portee = document.getElementById('choix-portee').value;
-  if (portee === 'globale') partie.notes.globales.push(texte);
-  else partie.notes.cases[Number(portee)].push(texte);
-  ecrire(CLE_PARTIE, partie);
-  document.getElementById('dlg-note').close();
-  rendreJeu();
+  const t = $('champ-note').value.trim().slice(0, 200); if (!t || !G) return;
+  const p = $('choix-portee').value;
+  if (p === 'g') G.notes.g.push(t); else G.notes.c[Number(p) - 1].push(t);
+  sauver(); $('dlg-note').close(); render();
 }
 
-/* ===== SECTION : Installation (PWA) ===== */
-// Vrai si l’appli tourne déjà installée sur l’écran d’accueil.
-function estInstallee() {
-  return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+/* ===== SECTION : Export, import, effacement (parties solo) ===== */
+// Télécharge la partie solo en JSON.
+function exporter() {
+  if (!G || G.mode !== 'solo' || G.ended) { annoncer('L’export marche pour une partie solo en cours.'); return; }
+  const contenu = JSON.stringify({ application: 'equation-guesser', version: 2, partie: { mode: 'solo', role: G.role, secret: G.secret, hist: G.hist, strikes: G.strikes, notes: G.notes } }, null, 2);
+  const url = URL.createObjectURL(new Blob([contenu], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'equation-guesser-partie.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-// Vrai si l’élève a dit « plus tard » récemment ou « ne plus proposer ».
-function installRefusee() {
-  const s = lire(CLE_INSTALL) || {};
-  if (s.jamais) return true;
-  return Boolean(s.reporte && Date.now() < s.reporte);
+// Vérifie un fichier importé ; lève une erreur au message clair s’il est invalide.
+function validerImport(o) {
+  if (!o || o.application !== 'equation-guesser' || o.version !== 2 || !o.partie) throw new Error('Fichier non reconnu.');
+  const p = o.partie;
+  if (p.mode !== 'solo' || !['holder', 'guesser'].includes(p.role)) throw new Error('Mode invalide.');
+  if (!Array.isArray(p.secret) || !verifierEquation(p.secret).ok) throw new Error('Équation invalide.');
+  if (!Array.isArray(p.hist) || p.hist.length > 300) throw new Error('Historique invalide.');
+  const hist = p.hist.map(h => {
+    if (!h || typeof h.text !== 'string' || h.text.length > 400) throw new Error('Historique invalide.');
+    if (h.type === 'question') {
+      const q = assainirQuestion(h.q); if (!q) throw new Error('Question invalide.');
+      return { type: 'question', q, text: decrireQuestion(q), oui: typeof h.oui === 'boolean' ? h.oui : null, ia: !!h.ia };
+    }
+    if (h.type === 'tentative') {
+      const c = Array.isArray(h.cases) && h.cases.length === NB_CASES && h.cases.every(x => TOUS_SYMBOLES.includes(x)) ? h.cases : null;
+      return { type: 'tentative', cases: c, text: c ? c.join(' ') : h.text.slice(0, 200), ok: typeof h.ok === 'boolean' ? h.ok : null, ia: !!h.ia };
+    }
+    throw new Error('Historique invalide.');
+  });
+  const n = p.notes;
+  const okTxt = a => Array.isArray(a) && a.length <= 100 && a.every(t => typeof t === 'string' && t.length <= 200);
+  if (!n || !okTxt(n.g) || !Array.isArray(n.c) || n.c.length !== NB_CASES || !n.c.every(okTxt)) throw new Error('Notes invalides.');
+  const strikes = Number(p.strikes);
+  if (!Number.isInteger(strikes) || strikes < 0 || strikes >= MAX_ERREURS) throw new Error('Erreurs invalides.');
+  return nouvellePartie({ mode: 'solo', role: p.role, secret: p.secret, hist, strikes, notes: { g: n.g.slice(), c: n.c.map(x => x.slice()) }, pret: true });
 }
-// Ouvre la fenêtre d’installation et choisit les bonnes instructions.
+// Lit le fichier choisi, le valide, puis remplace la partie seulement s’il est correct.
+function importer(fichier) {
+  if (fichier.size > TAILLE_MAX_IMPORT) { annoncer('Fichier trop lourd.'); return; }
+  const lec = new FileReader();
+  lec.onload = () => {
+    try { const nouvelle = validerImport(JSON.parse(String(lec.result))); arreterPoll(); G = nouvelle; sauver(); annoncer('Partie importée.'); render(); aiTour(); }
+    catch (e) { annoncer('Import refusé : ' + (e instanceof SyntaxError ? 'fichier illisible.' : (e.message || 'fichier illisible.')) + ' Rien n’a été modifié.'); }
+  };
+  lec.onerror = () => annoncer('Lecture impossible.');
+  lec.readAsText(fichier);
+}
+// Efface toutes les données, après confirmation.
+function effacer() {
+  if (!confirm('Effacer la partie et les réglages enregistrés sur cet appareil ?')) return;
+  arreterPoll(); G = null; ecrire(CLE_PARTIE, null); ecrire(CLE_INSTALL, null); annoncer('Données effacées.'); render();
+}
+
+/* ===== SECTION : Installation et plein écran ===== */
+function estInstallee() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
+function estIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent); }
+// Dit si l’élève a répondu « plus tard » récemment ou « ne plus proposer ».
+function installRefusee() { const s = lire(CLE_INSTALL) || {}; return !!s.jamais || !!(s.reporte && Date.now() < s.reporte); }
+// Ouvre la fenêtre d’installation avec les bonnes instructions.
 function montrerInstallation() {
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-  document.getElementById('install-android').hidden = ios || !invitePrompt;
-  document.getElementById('install-ios').hidden = !ios;
-  document.getElementById('install-autre').hidden = ios || Boolean(invitePrompt);
-  document.getElementById('dlg-installation').showModal();
+  const ios = estIOS();
+  $('install-android').hidden = ios || !invitePrompt; $('install-ios').hidden = !ios; $('install-autre').hidden = ios || !!invitePrompt;
+  $('dlg-menu').close(); $('dlg-installation').showModal();
 }
-// Lance l’installation Android, uniquement après un geste de l’élève.
-function lancerInstallation() {
-  if (!invitePrompt) return;
-  invitePrompt.prompt();
-  invitePrompt.userChoice.finally(() => { invitePrompt = null; });
-}
-
-/* ===== SECTION : Plein écran ===== */
-const btnPleinEcran = document.getElementById('btn-plein-ecran');
-// Plein écran : bouton masqué sur iPhone, où cette API n’existe pas pour une page web.
+// Lance l’installation Android (geste obligatoire).
+function lancerInstallation() { if (!invitePrompt) return; invitePrompt.prompt(); invitePrompt.userChoice.finally(() => { invitePrompt = null; }); }
+// Bascule le plein écran (bouton caché sur iPhone, où l’API n’existe pas pour une page web).
 function basculerPleinEcran() {
   const d = document;
   try {
-    if (d.fullscreenElement || d.webkitFullscreenElement) {
-      (d.exitFullscreen || d.webkitExitFullscreen).call(d);
-    } else {
-      const el = d.documentElement;
-      (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
-    }
-  } catch (e) {
-    annoncer('Le plein écran n’est pas disponible ici.');
-  }
+    if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    else { const e = d.documentElement; (e.requestFullscreen || e.webkitRequestFullscreen).call(e); }
+  } catch (e) { annoncer('Le plein écran n’est pas disponible ici.'); }
 }
 
-/* ===== SECTION : Données (export, import, effacement) ===== */
-// Télécharge la partie en JSON, sans aucune donnée identifiante.
-function exporterPartie() {
-  const contenu = JSON.stringify({ application: 'equation-guesser', version: 1, partie: partie }, null, 2);
-  const url = URL.createObjectURL(new Blob([contenu], { type: 'application/json' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'equation-guesser-partie.json';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-// Vérifie un fichier d’import avant de l’appliquer ; lève une erreur sinon.
-function validerImport(obj) {
-  if (!obj || obj.application !== 'equation-guesser' || obj.version !== 1) throw new Error('Ce fichier n’est pas une partie Equation Guesser reconnue.');
-  const p = obj.partie;
-  if (!p || !Array.isArray(p.secret) || p.secret.length !== NB_CASES) throw new Error('La partie du fichier est incomplète.');
-  if (!p.secret.every(c => CHIFFRES.includes(c) || OPERATEURS.includes(c))) throw new Error('Une case du fichier est invalide.');
-  analyser(p.secret);
-  if (!p.notes || !Array.isArray(p.notes.globales) || !Array.isArray(p.notes.cases) || p.notes.cases.length !== NB_CASES) throw new Error('Les notes du fichier sont invalides.');
-  const textes = [...p.notes.globales, ...p.notes.cases.flat()];
-  if (!textes.every(t => typeof t === 'string' && t.length <= 200)) throw new Error('Une note du fichier est invalide.');
-  if (!Array.isArray(p.historique) || p.historique.length > 500) throw new Error('L’historique du fichier est invalide.');
-  if (!p.historique.every(h => h && typeof h.texte === 'string' && h.texte.length <= 300)) throw new Error('Une question du fichier est invalide.');
-  return { secret: p.secret, notes: p.notes, historique: p.historique, tour: 'devine', mode: 'question', enCours: Boolean(p.enCours) };
-}
-// Lit le fichier choisi, le valide, puis remplace la partie seulement s’il est correct.
-function importerFichier(fichier) {
-  if (fichier.size > TAILLE_MAX_IMPORT) { annoncer('Fichier trop lourd pour être importé.'); return; }
-  const lecteur = new FileReader();
-  lecteur.onload = () => {
-    try {
-      partie = validerImport(JSON.parse(String(lecteur.result)));
-      ecrire(CLE_PARTIE, partie);
-      annoncer('Partie importée.');
-      if (partie.enCours) rendreJeu(); else afficherFin(partie.historique.some(h => h.reponse === 'gagne'));
-    } catch (e) {
-      annoncer('Import refusé : ' + (e.message || 'fichier illisible') + ' Rien n’a été modifié.');
-    }
-  };
-  lecteur.onerror = () => annoncer('Le fichier n’a pas pu être lu.');
-  lecteur.readAsText(fichier);
-}
-// Efface toutes les données de l’appareil, après confirmation.
-function effacerDonnees() {
-  if (!confirm('Effacer toutes les parties enregistrées sur cet appareil ? C’est définitif.')) return;
-  partie = null;
-  ecrire(CLE_PARTIE, null);
-  afficherVue('vue-accueil');
-  annoncer('Données effacées.');
-}
-
-/* ===== SECTION : Gestion des événements ===== */
-// Relie les boutons de la page aux actions correspondantes.
-function brancherEvenements() {
-  document.getElementById('btn-nouvelle').addEventListener('click', ouvrirSaisie);
-  document.getElementById('btn-retour-accueil').addEventListener('click', () => afficherVue('vue-accueil'));
-  document.getElementById('btn-valider-grille').addEventListener('click', validerGrille);
-  document.getElementById('btn-effacer-case').addEventListener('click', effacerCase);
+/* ===== SECTION : Événements ===== */
+// Relie chaque bouton à son action.
+function brancher() {
+  $('btn-burger').addEventListener('click', () => $('dlg-menu').showModal());
+  document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+  document.querySelectorAll('[data-ferme]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+  document.querySelectorAll('[data-ouvre]').forEach(b => b.addEventListener('click', () => { $('dlg-menu').close(); $(b.dataset.ouvre).showModal(); }));
+  document.querySelectorAll('[data-retour]').forEach(b => b.addEventListener('click', () => voir('v-accueil')));
+  $('btn-solo').addEventListener('click', () => voir('v-solo'));
+  $('btn-duo').addEventListener('click', () => { annoncer(''); voir('v-duo'); });
+  $('btn-solo-devine').addEventListener('click', () => { G = nouvellePartie({ mode: 'solo', role: 'guesser', secret: genererEquation(), pret: true }); sauver(); annoncer('L’IA a caché une équation. Pose tes questions !'); render(); });
+  $('btn-solo-ia').addEventListener('click', () => { G = nouvellePartie({ mode: 'solo', role: 'holder', phase: 'saisie' }); entrerSaisieSecret(); });
+  $('btn-duo-creer').addEventListener('click', duoCreer);
+  $('btn-duo-rejoindre').addEventListener('click', duoRejoindre);
+  $('btn-quitter-attente').addEventListener('click', quitter);
+  $('btn-quitter').addEventListener('click', quitter);
   document.querySelectorAll('[data-chiffre]').forEach(b => b.addEventListener('click', () => placer(b.dataset.chiffre)));
   document.querySelectorAll('[data-op]').forEach(b => b.addEventListener('click', () => placer(b.dataset.op)));
-  document.getElementById('btn-passage').addEventListener('click', () => { if (actionPassage) actionPassage(); });
-  document.getElementById('form-question').addEventListener('submit', envoyerQuestion);
-  document.getElementById('btn-dicter-question').addEventListener('click', () => dicter(document.getElementById('champ-question')));
-  document.getElementById('btn-tenter').addEventListener('click', () => {
-    document.getElementById('zone-tentative').hidden = false;
-    document.getElementById('champ-tentative').focus();
-  });
-  document.getElementById('btn-dicter-tentative').addEventListener('click', () => dicter(document.getElementById('champ-tentative')));
-  document.getElementById('btn-envoyer-tentative').addEventListener('click', envoyerTentative);
-  document.getElementById('btn-valider').addEventListener('click', () => repondre(true));
-  document.getElementById('btn-refuser').addEventListener('click', () => repondre(false));
-  document.getElementById('btn-voir-notes').addEventListener('click', () => { voirNotes = !voirNotes; rendreJeu(); });
-  document.getElementById('btn-ajouter-note').addEventListener('click', ouvrirNote);
-  document.getElementById('btn-enregistrer-note').addEventListener('click', enregistrerNote);
-  document.getElementById('btn-rejouer').addEventListener('click', () => { partie = null; ecrire(CLE_PARTIE, null); ouvrirSaisie(); });
-  btnPleinEcran.addEventListener('click', basculerPleinEcran);
-  document.addEventListener('fullscreenchange', () => {
-    btnPleinEcran.textContent = document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran';
-  });
-  document.querySelectorAll('[data-ouvre]').forEach(b => b.addEventListener('click', () => document.getElementById(b.dataset.ouvre).showModal()));
-  document.querySelectorAll('[data-ferme]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
-  document.getElementById('btn-exporter').addEventListener('click', exporterPartie);
-  document.getElementById('btn-importer').addEventListener('click', () => document.getElementById('fichier-import').click());
-  document.getElementById('fichier-import').addEventListener('change', e => { if (e.target.files[0]) importerFichier(e.target.files[0]); });
-  document.getElementById('btn-effacer').addEventListener('click', effacerDonnees);
-  document.getElementById('btn-installer').addEventListener('click', lancerInstallation);
-  document.getElementById('btn-installer-accueil').addEventListener('click', montrerInstallation);
-  document.getElementById('btn-plus-tard').addEventListener('click', () => {
-    ecrire(CLE_INSTALL, { reporte: Date.now() + JOURS_PLUS_TARD * 86400000 });
-    document.getElementById('dlg-installation').close();
-  });
-  document.getElementById('btn-jamais').addEventListener('click', () => {
-    ecrire(CLE_INSTALL, { jamais: true });
-    document.getElementById('dlg-installation').close();
-  });
-  // Clavier : chiffres, symboles et flèches pour la saisie de l’équation.
+  $('btn-effacer-case').addEventListener('click', effacerCase);
+  $('btn-gauche').addEventListener('click', () => { saisie.actif = Math.max(0, saisie.actif - 1); dessinerSaisie(); });
+  $('btn-droite').addEventListener('click', () => { saisie.actif = Math.min(NB_CASES - 1, saisie.actif + 1); dessinerSaisie(); });
+  $('btn-valider-saisie').addEventListener('click', validerSaisie);
+  $('btn-annuler-saisie').addEventListener('click', () => { if (saisie.but === 'tentative') render(); else quitter(); });
+  $('btn-ajouter-bloc').addEventListener('click', ajouterBloc);
+  $('choix-liaison').addEventListener('change', rendreBlocs);
+  $('btn-poser').addEventListener('click', poserQuestionBlocs);
+  $('btn-poser-voix').addEventListener('click', poserQuestionVoix);
+  $('btn-dicter-question').addEventListener('click', () => dicter($('champ-question')));
+  $('btn-dicter-tentative').addEventListener('click', () => dicter($('champ-tentative')));
+  $('btn-tenter').addEventListener('click', ouvrirTentative);
+  $('btn-envoyer-tentative').addEventListener('click', tenterVoix);
+  $('btn-oui').addEventListener('click', () => repondre(true));
+  $('btn-non').addEventListener('click', () => repondre(false));
+  $('btn-voir-notes').addEventListener('click', () => { voirNotes = !voirNotes; render(); });
+  $('btn-ajouter-note').addEventListener('click', ouvrirNote);
+  $('btn-enregistrer-note').addEventListener('click', enregistrerNote);
+  $('btn-rejouer').addEventListener('click', () => { G = null; ecrire(CLE_PARTIE, null); annoncer(''); render(); });
+  $('btn-exporter').addEventListener('click', () => { $('dlg-menu').close(); exporter(); });
+  $('btn-importer').addEventListener('click', () => { $('dlg-menu').close(); $('fichier-import').click(); });
+  $('fichier-import').addEventListener('change', e => { if (e.target.files[0]) importer(e.target.files[0]); e.target.value = ''; });
+  $('btn-effacer').addEventListener('click', () => { $('dlg-menu').close(); effacer(); });
+  $('btn-menu-installer').addEventListener('click', montrerInstallation);
+  $('btn-installer').addEventListener('click', lancerInstallation);
+  $('btn-plus-tard').addEventListener('click', () => { ecrire(CLE_INSTALL, { reporte: Date.now() + JOURS_PLUS_TARD * 86400000 }); $('dlg-installation').close(); });
+  $('btn-jamais').addEventListener('click', () => { ecrire(CLE_INSTALL, { jamais: true }); $('dlg-installation').close(); });
+  $('btn-plein-ecran').addEventListener('click', () => { $('dlg-menu').close(); basculerPleinEcran(); });
+  document.addEventListener('fullscreenchange', () => { $('btn-plein-ecran').textContent = document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran'; });
+  // Clavier : chiffres et symboles pour la saisie (hors champs de texte et fenêtres).
   document.addEventListener('keydown', e => {
-    if (document.getElementById('vue-saisie').hidden) return;
+    if ($('v-saisie').hidden || document.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ''))) return;
     if (CHIFFRES.includes(e.key)) placer(e.key);
-    else if (MAP_CLAVIER[e.key]) placer(MAP_CLAVIER[e.key]);
+    else if (TOUCHES[e.key]) placer(TOUCHES[e.key]);
     else if (e.key === 'Backspace') { e.preventDefault(); effacerCase(); }
-    else if (e.key === 'ArrowLeft') { caseActive = Math.max(0, caseActive - 1); rendreSaisie(); }
-    else if (e.key === 'ArrowRight') { caseActive = Math.min(NB_CASES - 1, caseActive + 1); rendreSaisie(); }
+    else if (e.key === 'ArrowLeft') { saisie.actif = Math.max(0, saisie.actif - 1); dessinerSaisie(); }
+    else if (e.key === 'ArrowRight') { saisie.actif = Math.min(NB_CASES - 1, saisie.actif + 1); dessinerSaisie(); }
   });
-}
-// Propose l’installation après un délai, jamais pendant une partie.
-function programmerProposition() {
-  setTimeout(() => {
-    const accueil = !document.getElementById('vue-accueil').hidden;
-    if (accueil && !estInstallee() && !installRefusee()) montrerInstallation();
-  }, DELAI_PROPOSITION_MS);
 }
 
 /* ===== SECTION : Démarrage ===== */
-// Initialise l’appli : restaure la partie, branche les boutons, enregistre le service worker.
+// Restaure une partie enregistrée si elle est valide.
+function restaurer() {
+  const p = lire(CLE_PARTIE);
+  if (!p || p.v !== 2 || !Array.isArray(p.hist) || !p.notes || !['attente', 'saisie', 'jeu', 'fin'].includes(p.phase)) return null;
+  if (p.secret && !verifierEquation(p.secret).ok) return null;
+  if (p.phase === 'saisie' || (p.phase === 'attente' && p.mode === 'solo')) return null;
+  return p;
+}
+// Initialise l’appli.
 function demarrer() {
   try {
-    partie = lire(CLE_PARTIE);
-    if (partie && !Array.isArray(partie.secret)) partie = null;
-    if (!matchMedia('(display-mode: standalone)').matches && !navigator.standalone && !/iPhone|iPad|iPod/.test(navigator.userAgent) && !(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) {
-      btnPleinEcran.hidden = true;
+    brancher(); initialiserBlocs();
+    if (estIOS() || !(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) $('btn-plein-ecran').hidden = true;
+    G = restaurer();
+    render();
+    if (G && !G.ended) {
+      if (G.duo) demarrerPoll();
+      if (G.mode === 'solo' && G.role === 'holder' && G.phase === 'jeu') aiTour();
     }
-    if (/iPhone|iPad|iPod/.test(navigator.userAgent)) btnPleinEcran.hidden = true;
-    brancherEvenements();
-    if (partie && partie.enCours) rendreJeu(); else afficherVue('vue-accueil');
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
-    }
-    programmerProposition();
-  } catch (e) {
-    annoncer('Un problème est survenu, recommence.');
-  }
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+    setTimeout(() => { if (!$('v-accueil').hidden && !estInstallee() && !installRefusee() && !G) montrerInstallation(); }, DELAI_PROPOSITION_MS);
+  } catch (e) { annoncer('Un problème est survenu, recommence.'); }
 }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); invitePrompt = e; });
-window.addEventListener('appinstalled', () => { ecrire(CLE_INSTALL, { installee: true }); document.getElementById('dlg-installation').close(); });
+window.addEventListener('appinstalled', () => { ecrire(CLE_INSTALL, { jamais: true }); $('dlg-installation').close(); });
 window.addEventListener('error', () => annoncer('Un problème est survenu, recommence.'));
 document.addEventListener('DOMContentLoaded', demarrer);
+
 </script>
 </body>
 </html>

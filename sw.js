@@ -1,12 +1,12 @@
 /*
-Projet : Equation Guesser  ·  Version : 1.0.0  ·  Date : 21/12/2026
+Projet : Equation Guesser  ·  Version : 1.1.0  ·  Date : 21/12/2026
 Auteur : Tom Rougeaud  ·  Licence : CC BY-NC 4.0
-Réalisé avec l’aide de l’IA : Claude Haiku 5.5 (Anthropic)
+Réalisé avec l’aide de l’IA : Claude Sonnet 5.5 (Anthropic)
 */
 
 /* Nom du cache : à changer à chaque mise à jour, sinon les anciens fichiers restent servis. */
-const CACHE = 'equation-guesser-v1.0.0';
-const FICHIERS = ['./', 'index.html', 'manifest.json', 'icon.svg'];
+const CACHE = 'equation-guesser-v1.1.0';
+const FICHIERS = ['./', 'index.html', 'manifest.json', 'icon.svg', 'images/icon-192.png', 'images/icon-512.png', 'images/icon-180.png', 'images/icon-32.png'];
 
 /* Pré-remplit le cache dès l’installation du service worker. */
 self.addEventListener('install', e => {
